@@ -1532,21 +1532,25 @@ function renderResidentDemographicStats(rows){
   ];
   const totals={male:0,female:0,unknownGender:0,unknownAge:0};
   const counts=groups.map(g=>({...g,male:0,female:0,unknown:0,total:0}));
+  const unknownAge={label:"Umur belum diketahui",male:0,female:0,unknown:0,total:0};
   for(const w of active){
     const age=usiaWargaPadaTanggal(w.tanggal_lahir,today);
     const gender=String(w.jenis_kelamin||"").trim().toLowerCase();
-    if(gender==="laki-laki"||gender==="laki laki"||gender==="pria")totals.male++;
-    else if(gender==="perempuan"||gender==="wanita")totals.female++;
+    const male=["laki-laki","laki laki","laki","pria"].includes(gender);
+    const female=["perempuan","wanita"].includes(gender);
+    if(male)totals.male++;
+    else if(female)totals.female++;
     else totals.unknownGender++;
-    if(age===null){totals.unknownAge++;continue;}
-    const group=counts.find(g=>age>=g.min&&age<=g.max);
+    const group=age===null?unknownAge:counts.find(g=>age>=g.min&&age<=g.max);
     if(!group)continue;
     group.total++;
-    if(gender==="laki-laki"||gender==="laki laki"||gender==="pria")group.male++;
-    else if(gender==="perempuan"||gender==="wanita")group.female++;
+    if(male)group.male++;
+    else if(female)group.female++;
     else group.unknown++;
+    if(age===null)totals.unknownAge++;
   }
   const card=(label,value)=>'<div class="stat"><span>'+label+'</span><b>'+value+'</b></div>';
+  const row=g=>'<tr style="border-bottom:1px solid #e2e8f0"><td style="padding:8px">'+g.label+'</td><td style="padding:8px;text-align:center">'+g.male+'</td><td style="padding:8px;text-align:center">'+g.female+'</td><td style="padding:8px;text-align:center">'+g.unknown+'</td><td style="padding:8px;text-align:center;font-weight:700">'+g.total+'</td></tr>';
   target.innerHTML=`
     <div class="grid" style="margin-bottom:12px">
       ${card("Total warga aktif",active.length)}
@@ -1559,12 +1563,20 @@ function renderResidentDemographicStats(rows){
           <th style="padding:8px">Kelompok usia</th><th style="padding:8px;text-align:center">Laki-laki</th><th style="padding:8px;text-align:center">Perempuan</th><th style="padding:8px;text-align:center">Belum diisi</th><th style="padding:8px;text-align:center">Total</th>
         </tr></thead>
         <tbody>
-          ${counts.map(g=>'<tr style="border-bottom:1px solid #e2e8f0"><td style="padding:8px">'+g.label+'</td><td style="padding:8px;text-align:center">'+g.male+'</td><td style="padding:8px;text-align:center">'+g.female+'</td><td style="padding:8px;text-align:center">'+g.unknown+'</td><td style="padding:8px;text-align:center;font-weight:700">'+g.total+'</td></tr>').join("")}
+          ${counts.map(row).join("")}
+          ${row(unknownAge)}
+          <tr style="background:#eff6ff;font-weight:800">
+            <td style="padding:8px">TOTAL</td>
+            <td style="padding:8px;text-align:center">${totals.male}</td>
+            <td style="padding:8px;text-align:center">${totals.female}</td>
+            <td style="padding:8px;text-align:center">${totals.unknownGender}</td>
+            <td style="padding:8px;text-align:center">${active.length}</td>
+          </tr>
         </tbody>
       </table>
     </div>
     <div class="muted" style="font-size:11px;margin-top:9px">
-      Umur belum diketahui: ${totals.unknownAge} warga · Jenis kelamin belum diisi: ${totals.unknownGender} warga.
+      Angka menghitung warga berstatus aktif. Data tanggal lahir atau jenis kelamin yang kosong/tidak valid tetap masuk total dan dicatat pada kolom belum diketahui.
     </div>
   `;
 }
