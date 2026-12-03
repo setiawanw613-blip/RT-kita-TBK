@@ -2986,11 +2986,11 @@ async function simpanWargaBaru(){
     alert("Nama lengkap wajib diisi");
     return;
   }
-  if(nik && !/^\\d{16}$/.test(nik)){
+  if(nik && !/^\d{16}$/.test(nik)){
     alert("NIK harus 16 digit, atau kosongkan jika anak belum memiliki NIK");
     return;
   }
-  if(noKk && !/^\\d{16}$/.test(noKk)){
+  if(noKk && !/^\d{16}$/.test(noKk)){
     alert("No. KK harus 16 digit, atau kosongkan jika belum tersedia");
     return;
   }
