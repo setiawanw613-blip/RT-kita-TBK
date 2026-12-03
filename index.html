@@ -1506,7 +1506,7 @@ async function residents(){
 function usiaWargaPadaTanggal(tanggalLahir, tanggalAcuan){
   if(!tanggalLahir)return null;
   const birthText=String(tanggalLahir).slice(0,10);
-  if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(birthText))return null;
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(birthText))return null;
   const [by,bm,bd]=birthText.split("-").map(Number);
   const birth=new Date(by,bm-1,bd);
   if(birth.getFullYear()!==by||birth.getMonth()!==bm-1||birth.getDate()!==bd)return null;
