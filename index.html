@@ -1484,10 +1484,13 @@ async function residents(){
           onclick="addResident()">
           + Tambah Warga
         </button>
-
         <button class="btn secondary" style="width:100%;margin:0"
           onclick="exportResidents()">
           📥 Unduh Excel (CSV)
+        </button>
+        <button class="btn" style="width:100%;margin:0;grid-column:1/-1"
+          onclick="exportResidentsPdf()">
+          📄 Export Laporan Data Warga (PDF)
         </button>
       </div>
     </div>
@@ -2875,6 +2878,63 @@ async function deactivateResident(id){
 
   function exportResidents(){
   window.location.href="/api/residents/export";
+}
+
+function exportResidentsPdf(){
+  const rows=Array.isArray(window._residentRows)?window._residentRows:[];
+  if(!rows.length){alert("Data warga belum selesai dimuat. Muat ulang halaman lalu coba kembali.");return;}
+  const active=rows.filter(w=>String(w.status_warga||"").trim().toLowerCase()==="aktif");
+  const now=new Date();
+  const today=new Date(now.getFullYear(),now.getMonth(),now.getDate());
+  const groups=[
+    {label:"Bayi (0–1 tahun)",min:0,max:1},
+    {label:"Balita (2–4 tahun)",min:2,max:4},
+    {label:"Anak-anak (5–14 tahun)",min:5,max:14},
+    {label:"Remaja (15–17 tahun)",min:15,max:17},
+    {label:"Dewasa (18–59 tahun)",min:18,max:59},
+    {label:"Lansia (60 tahun ke atas)",min:60,max:Infinity}
+  ];
+  const ageGroup=w=>{
+    const age=usiaWargaPadaTanggal(w.tanggal_lahir,today);
+    if(age===null)return {age:null,label:"Umur belum diketahui"};
+    return {age,label:groups.find(g=>age>=g.min&&age<=g.max)?.label||"Umur belum diketahui"};
+  };
+  const gender=w=>{
+    const value=String(w.jenis_kelamin||"").trim().toLowerCase();
+    if(["laki-laki","laki laki","laki","pria"].includes(value))return "Laki-laki";
+    if(["perempuan","wanita"].includes(value))return "Perempuan";
+    return "Belum diisi";
+  };
+  const countByGender=active.reduce((a,w)=>{a[gender(w)]=(a[gender(w)]||0)+1;return a;},{});
+  const ageCounts=groups.map(g=>{
+    const list=active.filter(w=>{const age=ageGroup(w).age;return age!==null&&age>=g.min&&age<=g.max;});
+    return {label:g.label,total:list.length,male:list.filter(w=>gender(w)==="Laki-laki").length,female:list.filter(w=>gender(w)==="Perempuan").length,unknown:list.filter(w=>gender(w)==="Belum diisi").length};
+  });
+  const unknownAge=active.filter(w=>ageGroup(w).age===null);
+  const kkSet=new Set(active.map(w=>String(w.no_kk||"").trim()).filter(Boolean));
+  const escHtml=value=>String(value??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
+  const fmt=value=>value?escHtml(value):"—";
+  const dateLabel=today.toLocaleDateString("id-ID",{day:"2-digit",month:"long",year:"numeric"});
+  const summaryRows=ageCounts.map(g=>"<tr><td>"+g.label+"</td><td>"+g.male+"</td><td>"+g.female+"</td><td>"+g.unknown+"</td><td><b>"+g.total+"</b></td></tr>").join("");
+  const people=active.slice().sort((a,b)=>String(a.nama_lengkap||"").localeCompare(String(b.nama_lengkap||""),"id")).map((w,i)=>{
+    const age=ageGroup(w);
+    return "<tr><td>"+(i+1)+"</td><td>"+fmt(w.nama_lengkap||w.nama)+"</td><td>"+fmt(w.no_kk)+"</td><td>"+gender(w)+"</td><td>"+(age.age===null?"—":age.age+" tahun")+"</td><td>"+age.label+"</td><td>"+fmt(w.hubungan_keluarga)+"</td><td>"+fmt(w.gang)+"</td><td>"+fmt(w.alamat)+"</td></tr>";
+  }).join("");
+  const popup=window.open("","_blank");
+  if(!popup){alert("Jendela laporan diblokir browser. Izinkan pop-up untuk aplikasi RT TBK lalu coba kembali.");return;}
+  const html=[
+    "<!doctype html><html lang='id'><head><meta charset='utf-8'><title>Laporan Data Kependudukan RT 004</title>",
+    "<style>@page{size:A4 landscape;margin:12mm}*{box-sizing:border-box}body{font-family:Arial,sans-serif;color:#172033;font-size:10px;margin:0}h1{font-size:18px;margin:0 0 4px;text-align:center}h2{font-size:12px;margin:0 0 12px;text-align:center;font-weight:normal}.meta{display:flex;justify-content:space-between;border-top:2px solid #243b53;border-bottom:1px solid #9aa8b8;padding:7px 0;margin-bottom:12px}.cards{display:flex;gap:8px;margin:10px 0}.card{flex:1;border:1px solid #cbd5e1;border-radius:5px;padding:8px}.card b{display:block;font-size:16px;margin-top:4px}h3{font-size:12px;margin:14px 0 6px}table{width:100%;border-collapse:collapse;font-size:9px}th,td{border:1px solid #cbd5e1;padding:5px;text-align:left;vertical-align:top}th{background:#edf2f7}.note{font-size:9px;color:#475569;margin-top:8px}.sign{display:flex;justify-content:space-between;margin-top:32px;text-align:center}.sign div{width:30%}.line{margin-top:48px;border-top:1px solid #334155;padding-top:5px}.actions{margin:12px 0;text-align:right}.actions button{padding:8px 14px}@media print{.actions{display:none}tr{break-inside:avoid}thead{display:table-header-group}}</style></head><body>",
+    "<h1>LAPORAN DATA KEPENDUDUKAN</h1><h2>RT 004 / RW 01 · TAMAN BALI KAHURIPAN</h2>",
+    "<div class='meta'><span>Tanggal laporan: "+dateLabel+"</span><span>Dasar data: Data Warga berstatus aktif</span></div>",
+    "<div class='cards'><div class='card'>Total warga aktif<b>"+active.length+"</b></div><div class='card'>Laki-laki<b>"+(countByGender["Laki-laki"]||0)+"</b></div><div class='card'>Perempuan<b>"+(countByGender["Perempuan"]||0)+"</b></div><div class='card'>Jenis kelamin belum diisi<b>"+(countByGender["Belum diisi"]||0)+"</b></div><div class='card'>Keluarga/No. KK tercatat<b>"+kkSet.size+"</b></div></div>",
+    "<h3>Rekapitulasi menurut kelompok umur</h3><table><thead><tr><th>Kelompok umur</th><th>Laki-laki</th><th>Perempuan</th><th>Belum diisi</th><th>Total</th></tr></thead><tbody>"+summaryRows+"<tr><td>Umur belum diketahui</td><td>"+unknownAge.filter(w=>gender(w)==="Laki-laki").length+"</td><td>"+unknownAge.filter(w=>gender(w)==="Perempuan").length+"</td><td>"+unknownAge.filter(w=>gender(w)==="Belum diisi").length+"</td><td><b>"+unknownAge.length+"</b></td></tr></tbody></table>",
+    "<h3>Daftar warga aktif</h3><table><thead><tr><th>No.</th><th>Nama warga</th><th>Nomor KK</th><th>Jenis kelamin</th><th>Umur</th><th>Kelompok umur</th><th>Hubungan keluarga</th><th>Gang</th><th>Alamat</th></tr></thead><tbody>"+(people||"<tr><td colspan='9'>Belum ada data warga aktif.</td></tr>")+"</tbody></table>",
+    "<p class='note'>Catatan: NIK dan nomor HP tidak dicantumkan dalam laporan ini. Data umur dihitung dari tanggal lahir yang tercatat pada tanggal laporan. Data kosong/tidak valid ditandai belum diketahui. Anggota keluarga manual yang belum diverifikasi dan belum terhubung ke Data Warga tidak dihitung sebagai warga aktif.</p>",
+    "<div class='sign'><div>Mengetahui,<br>Kepala Desa/Lurah<div class='line'>(........................................)</div></div><div>Ketua RT 004 / RW 01<div class='line'>(........................................)</div></div><div>Sekretaris RT<div class='line'>(........................................)</div></div></div>",
+    "<div class='actions'><button onclick='window.print()'>Cetak / Simpan sebagai PDF</button></div></body></html>"
+  ].join("");
+  popup.document.open();popup.document.write(html);popup.document.close();
 }
 
 function addResident(){
