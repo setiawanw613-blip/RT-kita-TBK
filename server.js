@@ -2019,34 +2019,44 @@ app.get("/api/residents/export", requireAdmin, async (req, res) => {
 /* TAMBAH WARGA */
 app.post("/api/residents", requireAdmin, async (req, res) => {
   try {
-    const {
-      nama,
-      nik,
-      no_kk,
-      alamat,
-      no_hp
-    } = req.body;
+    const nama = String(req.body?.nama || "").trim();
+    const nikInput = String(req.body?.nik || "").trim();
+    const noKkInput = String(req.body?.no_kk || "").trim();
+    const noHpInput = String(req.body?.no_hp || "").trim();
+    const jenisKelaminInput = String(req.body?.jenis_kelamin || "").trim();
+    const tanggalLahirInput = String(req.body?.tanggal_lahir || "").trim();
 
-    if (!nama || !nik || !no_kk) {
-      return res.status(400).json({
-        ok: false,
-        message: "Nama, NIK, dan No. KK wajib diisi"
-      });
+    if (!nama) {
+      return res.status(400).json({ ok: false, message: "Nama lengkap wajib diisi." });
+    }
+    if (nikInput && !/^\\d{16}$/.test(nikInput)) {
+      return res.status(400).json({ ok: false, message: "NIK harus 16 digit atau dikosongkan jika belum ada." });
+    }
+    if (noKkInput && !/^\\d{16}$/.test(noKkInput)) {
+      return res.status(400).json({ ok: false, message: "No. KK harus 16 digit atau dikosongkan jika belum tersedia." });
+    }
+    if (jenisKelaminInput && !["Laki-laki", "Perempuan"].includes(jenisKelaminInput)) {
+      return res.status(400).json({ ok: false, message: "Pilihan jenis kelamin tidak valid." });
+    }
+    if (tanggalLahirInput && !/^\\d{4}-\\d{2}-\\d{2}$/.test(tanggalLahirInput)) {
+      return res.status(400).json({ ok: false, message: "Tanggal lahir tidak valid." });
     }
 
     const data = await supabaseRequest("warga", {
       method: "POST",
       body: {
         nama_lengkap: nama,
-        nik,
-        no_kk,
-        alamat: alamat || "",
-        no_hp: no_hp || ""
+        nik: nikInput || null,
+        no_kk: noKkInput || null,
+        jenis_kelamin: jenisKelaminInput || null,
+        tanggal_lahir: tanggalLahirInput || null,
+        alamat: String(req.body?.alamat || "").trim() || null,
+        // Kolom ini unik; nilai kosong harus NULL agar banyak warga tanpa HP tidak saling bentrok.
+        no_hp: noHpInput || null
       }
     });
 
     const row = Array.isArray(data) ? data[0] : data;
-
     res.json({
       ok: true,
       data: {
@@ -2056,10 +2066,15 @@ app.post("/api/residents", requireAdmin, async (req, res) => {
     });
   } catch (error) {
     console.error("ADD RESIDENT ERROR:", error);
-
+    if (getSupabaseErrorCode(error) === "23505") {
+      return res.status(409).json({
+        ok: false,
+        message: "NIK atau nomor HP tersebut sudah terdaftar. Periksa data yang dimasukkan."
+      });
+    }
     res.status(500).json({
       ok: false,
-      message: "Gagal menyimpan data warga"
+      message: "Gagal menyimpan data warga. Periksa kelengkapan data atau coba kembali."
     });
   }
 });
