@@ -1473,7 +1473,7 @@ async function residents(){
         oninput="filterResidents()"
         style="width:100%;box-sizing:border-box;margin-bottom:8px"
       />
-      <div id="residentCount" class="muted"></div>
+      <div id="residentCount" class="muted"></div><div class="muted" style="font-size:11px;margin-top:5px">Statistik menghitung warga aktif. Filter Gang tersedia; filter Blok belum dapat dipakai karena kolom Blok belum tersedia pada data warga.</div>
     </div>
 
     <div class="card" id="residentList">Memuat...</div>
@@ -1556,16 +1556,15 @@ function renderResidentDemographicStats(rows){
     <div style="overflow-x:auto">
       <table style="width:100%;border-collapse:collapse;font-size:12px">
         <thead><tr style="background:#f1f5f9;text-align:left">
-          <th style="padding:8px">Kelompok usia</th><th style="padding:8px;text-align:center">Laki-laki</th><th style="padding:8px;text-align:center">Perempuan</th><th style="padding:8px;text-align:center">Total</th>
+          <th style="padding:8px">Kelompok usia</th><th style="padding:8px;text-align:center">Laki-laki</th><th style="padding:8px;text-align:center">Perempuan</th><th style="padding:8px;text-align:center">Belum diisi</th><th style="padding:8px;text-align:center">Total</th>
         </tr></thead>
         <tbody>
-          ${counts.map(g=>'<tr style="border-bottom:1px solid #e2e8f0"><td style="padding:8px">'+g.label+'</td><td style="padding:8px;text-align:center">'+g.male+'</td><td style="padding:8px;text-align:center">'+g.female+'</td><td style="padding:8px;text-align:center;font-weight:700">'+g.total+'</td></tr>').join("")}
+          ${counts.map(g=>'<tr style="border-bottom:1px solid #e2e8f0"><td style="padding:8px">'+g.label+'</td><td style="padding:8px;text-align:center">'+g.male+'</td><td style="padding:8px;text-align:center">'+g.female+'</td><td style="padding:8px;text-align:center">'+g.unknown+'</td><td style="padding:8px;text-align:center;font-weight:700">'+g.total+'</td></tr>').join("")}
         </tbody>
       </table>
     </div>
     <div class="muted" style="font-size:11px;margin-top:9px">
       Umur belum diketahui: ${totals.unknownAge} warga · Jenis kelamin belum diisi: ${totals.unknownGender} warga.
-      ${groups.reduce((sum,g)=>sum+counts.find(x=>x.label===g.label).total,0)+totals.unknownAge===active.length?"":" "}
     </div>
   `;
 }
