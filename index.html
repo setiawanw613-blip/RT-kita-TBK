@@ -1411,12 +1411,20 @@ async function adminHome(){
 }
 async function statistikKependudukan(){
   layout("Statistik Kependudukan",`
+    <div class="card" style="display:flex;justify-content:flex-end">
+      <button class="btn secondary" style="margin:0" onclick="dashboard()">← Kembali ke Dashboard</button>
+    </div>
     <div class="card">
       <h3 style="margin-top:0">RT 004 / RW 01 — Taman Bali Kahuripan</h3>
       <p class="muted" style="font-size:12px;margin:0">Ringkasan warga aktif berdasarkan Data Warga. Angka diperbarui saat halaman dibuka.</p>
     </div>
     <div id="populationStats" class="grid">
       <div class="stat"><span>Memuat statistik...</span><b>...</b></div>
+    </div>
+    <div class="card">
+      <h3 style="margin-top:0">Rincian jenis kelamin dan kelompok umur</h3>
+      <p class="muted" style="font-size:12px;margin-top:0">Dihitung dari data warga aktif. Umur dihitung berdasarkan tanggal lahir dan tanggal hari ini.</p>
+      <div id="residentDemographicStats">Memuat rincian jenis kelamin dan kelompok umur...</div>
     </div>
     <div class="card">
       <h3 style="margin-top:0">Pendataan rumah</h3>
@@ -1446,11 +1454,15 @@ async function statistikKependudukan(){
     if(!notes.length) notes.push("Status hunian dan NIK seluruh warga aktif sudah terisi pada data yang tercatat.");
     const noteTarget=document.getElementById("populationNotes");
     if(noteTarget) noteTarget.innerHTML=notes.map(item=>`<p style="margin:5px 0">${esc(item)}</p>`).join("");
+    const residentRows=await api("/api/residents");
+    renderResidentDemographicStats(Array.isArray(residentRows)?residentRows:[]);
   }catch(e){
     const target=document.getElementById("populationStats");
     if(target) target.innerHTML=`<div class="error">Gagal memuat statistik kependudukan. ${esc(e.message||"")}</div>`;
     const notes=document.getElementById("populationNotes");
     if(notes) notes.textContent="Silakan coba perbarui statistik.";
+    const demographic=document.getElementById("residentDemographicStats");
+    if(demographic) demographic.innerHTML='<div class="error">Rincian kelompok umur belum dapat dimuat. Tekan Perbarui Statistik untuk mencoba lagi.</div>';
   }
 }
 
@@ -2980,8 +2992,11 @@ function addResident(){
 
 async function simpanWargaBaru(){
   const nama=document.getElementById("rNama")?.value.trim();
-  const nik=document.getElementById("rNik")?.value.trim();
-  const noKk=document.getElementById("rKk")?.value.trim();
+  const nikRaw=document.getElementById("rNik")?.value.trim()||"";
+  const noKkRaw=document.getElementById("rKk")?.value.trim()||"";
+  // Beberapa keyboard HP/autofill mengisi "0" saat identitas kosong; perlakukan sebagai belum tersedia.
+  const nik=nikRaw==="0"?"":nikRaw;
+  const noKk=noKkRaw==="0"?"":noKkRaw;
   if(!nama){
     alert("Nama lengkap wajib diisi");
     return;
