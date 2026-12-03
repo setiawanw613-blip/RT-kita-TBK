@@ -7213,11 +7213,15 @@ function kirimHalamanUtama(req, res) {
     const tambahan = '<script src="/aspirasi-rab.js?v=1"></script><script src="/surat-form.js?v=3"></script>';
     res.setHeader("Content-Type", "text/html; charset=utf-8");
     res.setHeader("Cache-Control", "no-store");
-    res.send(
-      html.includes("</body>")
-        ? html.replace("</body>", tambahan + "\n</body>")
-        : html + tambahan
-    );
+    // Sisipkan script sebelum tag </body> HTML paling akhir.
+    // Jangan memakai replace("</body>") karena string </body> juga muncul
+    // di template HTML untuk PDF di dalam JavaScript, sehingga script
+    // frontend dapat terpotong dan tampil sebagai teks pada halaman.
+    const posisiPenutupBody = html.toLowerCase().lastIndexOf("</body>");
+    const halamanAkhir = posisiPenutupBody >= 0
+      ? html.slice(0, posisiPenutupBody) + tambahan + "\n" + html.slice(posisiPenutupBody)
+      : html + tambahan;
+    res.send(halamanAkhir);
   } catch (error) {
     console.error("KIRIM INDEX ERROR:", error);
     res.sendFile(path.join(__dirname, "index.html"));
