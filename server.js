@@ -2212,14 +2212,16 @@ async function buatSignedUrlIdentitas(pathObject) {
 
 app.get("/api/identitas", requireAdmin, async (req, res) => {
   try {
-    const [families, docs] = await Promise.all([
+    const [families, docs, members] = await Promise.all([
       supabaseRequest("keluarga", { query: "select=id,no_kk,kepala_keluarga,alamat,rt,rw&order=created_at.desc&limit=2000" }),
-      supabaseRequest("dokumen_identitas", { query: "select=id,keluarga_id,warga_id,jenis_dokumen,nama_file,mime_type,ukuran_bytes,ocr_text,ocr_data,status_verifikasi,uploaded_at&order=uploaded_at.desc&limit=5000" })
+      supabaseRequest("dokumen_identitas", { query: "select=id,keluarga_id,warga_id,jenis_dokumen,nama_file,mime_type,ukuran_bytes,ocr_text,ocr_data,status_verifikasi,uploaded_at&order=uploaded_at.desc&limit=5000" }),
+      supabaseRequest("anggota_keluarga", { query: "select=id,keluarga_id,nama_lengkap,hubungan_keluarga,status_verifikasi,warga_id,created_at&order=created_at.asc&limit=10000" })
     ]);
     res.setHeader("Cache-Control", "no-store");
     res.json({
       families: Array.isArray(families) ? families : [],
-      documents: Array.isArray(docs) ? docs : []
+      documents: Array.isArray(docs) ? docs : [],
+      members: Array.isArray(members) ? members : []
     });
   } catch (error) {
     console.error("ARSIP IDENTITAS LIST ERROR:", error);
@@ -2256,13 +2258,13 @@ app.post("/api/identitas/keluarga", requireAdmin, async (req, res) => {
 
 app.post("/api/identitas/keluarga-manual", requireAdmin, async(req,res)=>{
   try{
-    const no_kk=String(req.body?.no_kk||"").replace(/\\D/g,"");
+    const no_kk=String(req.body?.no_kk||"").replace(/\D/g,"");
     const kepala_keluarga=String(req.body?.kepala_keluarga||"").trim().slice(0,120);
     const alamat=String(req.body?.alamat||"").trim().slice(0,500);
     const rt=String(req.body?.rt||"004").trim().slice(0,8);
     const rw=String(req.body?.rw||"01").trim().slice(0,8);
     const members=Array.isArray(req.body?.anggota)?req.body.anggota.slice(0,40):[];
-    if(!/^\\d{16}$/.test(no_kk)||kepala_keluarga.length<2||!alamat||!members.length)
+    if(!/^\d{16}$/.test(no_kk)||kepala_keluarga.length<2||!alamat||!members.length)
       return res.status(400).json({ok:false,message:"Nomor KK 16 digit, kepala keluarga, alamat, dan minimal satu anggota wajib diisi."});
     const allowed=["Kepala Keluarga","Istri","Suami","Anak","Orang Tua","Lainnya"];
     const clean=members.map(m=>({nama_lengkap:String(m?.nama_lengkap||"").trim().slice(0,120),hubungan_keluarga:String(m?.hubungan_keluarga||"Lainnya").trim()})).filter(m=>m.nama_lengkap.length>=2&&allowed.includes(m.hubungan_keluarga));
