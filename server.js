@@ -2020,8 +2020,11 @@ app.get("/api/residents/export", requireAdmin, async (req, res) => {
 app.post("/api/residents", requireAdmin, async (req, res) => {
   try {
     const nama = String(req.body?.nama || "").trim();
-    const nikInput = String(req.body?.nik || "").trim();
-    const noKkInput = String(req.body?.no_kk || "").trim();
+    const nikRaw = String(req.body?.nik || "").trim();
+    const noKkRaw = String(req.body?.no_kk || "").trim();
+    // Nilai "0" bukan NIK/KK yang sah; simpan sebagai NULL jika dikirim keyboard/autofill.
+    const nikInput = nikRaw === "0" ? "" : nikRaw;
+    const noKkInput = noKkRaw === "0" ? "" : noKkRaw;
     const noHpInput = String(req.body?.no_hp || "").trim();
     const jenisKelaminInput = String(req.body?.jenis_kelamin || "").trim();
     const tanggalLahirInput = String(req.body?.tanggal_lahir || "").trim();
