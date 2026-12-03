@@ -1457,6 +1457,11 @@ async function statistikKependudukan(){
 async function residents(){
   layout("Data Warga",`
     <div class="card">
+      <h3 style="margin-top:0">Ringkasan Penduduk</h3>
+      <p class="muted" style="font-size:12px;margin-top:0">Dihitung dari warga berstatus aktif berdasarkan tanggal lahir dan jenis kelamin yang tercatat.</p>
+      <div id="residentDemographicStats">Memuat statistik...</div>
+    </div>
+    <div class="card">
       <input
         id="residentSearch"
         type="search"
@@ -1494,6 +1499,67 @@ async function residents(){
   }
 }
 
+function usiaWargaPadaTanggal(tanggalLahir, tanggalAcuan){
+  if(!tanggalLahir)return null;
+  const value=String(tanggalLahir).slice(0,10);
+  if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(value))return null;
+  const [year,month,day]=value.split("-").map(Number);
+  const birth=new Date(year,month-1,day);
+  if(birth.getFullYear()!==year||birth.getMonth()!==month-1||birth.getDate()!==day)return null;
+  let age=tanggalAcuan.getFullYear()-year;
+  if(tanggalAcuan.getMonth()<month-1||(tanggalAcuan.getMonth()===month-1&&tanggalAcuan.getDate()<day))age--;
+  return age<0?null:age;
+}
+
+function renderResidentDemographicStats(rows){
+  const target=document.getElementById("residentDemographicStats");
+  if(!target)return;
+  const active=(Array.isArray(rows)?rows:[]).filter(w=>String(w.status_warga||"").trim().toLowerCase()==="aktif");
+  const now=new Date();
+  const today=new Date(now.getFullYear(),now.getMonth(),now.getDate());
+  const groups=[
+    {label:"Bayi (0–1 tahun)",min:0,max:1},
+    {label:"Balita (2–4 tahun)",min:2,max:4},
+    {label:"Anak-anak (5–14 tahun)",min:5,max:14},
+    {label:"Remaja (15–17 tahun)",min:15,max:17},
+    {label:"Dewasa (18–59 tahun)",min:18,max:59},
+    {label:"Lansia (60 tahun ke atas)",min:60,max:Infinity}
+  ];
+  const totals={male:0,female:0,unknownGender:0};
+  const counts=groups.map(g=>({...g,male:0,female:0,unknown:0,total:0}));
+  const unknownAge={label:"Umur belum diketahui",male:0,female:0,unknown:0,total:0};
+  for(const w of active){
+    const age=usiaWargaPadaTanggal(w.tanggal_lahir,today);
+    const gender=String(w.jenis_kelamin||"").trim().toLowerCase();
+    const male=["laki-laki","laki laki","laki","pria"].includes(gender);
+    const female=["perempuan","wanita"].includes(gender);
+    if(male)totals.male++;else if(female)totals.female++;else totals.unknownGender++;
+    const group=age===null?unknownAge:counts.find(g=>age>=g.min&&age<=g.max);
+    if(!group)continue;
+    group.total++;
+    if(male)group.male++;else if(female)group.female++;else group.unknown++;
+  }
+  const row=g=>'<tr style="border-bottom:1px solid #e2e8f0"><td style="padding:8px">'+g.label+'</td><td style="padding:8px;text-align:center">'+g.male+'</td><td style="padding:8px;text-align:center">'+g.female+'</td><td style="padding:8px;text-align:center">'+g.unknown+'</td><td style="padding:8px;text-align:center;font-weight:700">'+g.total+'</td></tr>';
+  target.innerHTML=`
+    <div class="grid" style="margin-bottom:12px">
+      <div class="stat"><span>Total warga aktif</span><b>${active.length}</b></div>
+      <div class="stat"><span>Laki-laki</span><b>${totals.male}</b></div>
+      <div class="stat"><span>Perempuan</span><b>${totals.female}</b></div>
+    </div>
+    <div style="overflow-x:auto">
+      <table style="width:100%;border-collapse:collapse;font-size:12px">
+        <thead><tr style="background:#f1f5f9;text-align:left">
+          <th style="padding:8px">Kelompok umur</th><th style="padding:8px;text-align:center">Laki-laki</th><th style="padding:8px;text-align:center">Perempuan</th><th style="padding:8px;text-align:center">Belum diisi</th><th style="padding:8px;text-align:center">Total</th>
+        </tr></thead>
+        <tbody>${counts.map(row).join("")}${row(unknownAge)}
+          <tr style="background:#eff6ff;font-weight:800"><td style="padding:8px">TOTAL</td><td style="padding:8px;text-align:center">${totals.male}</td><td style="padding:8px;text-align:center">${totals.female}</td><td style="padding:8px;text-align:center">${totals.unknownGender}</td><td style="padding:8px;text-align:center">${active.length}</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="muted" style="font-size:11px;margin-bottom:0">Data tanggal lahir atau jenis kelamin yang kosong/tidak valid tetap dihitung dalam total warga dan ditampilkan sebagai belum diketahui.</p>
+  `;
+}
+
 function filterResidents(){
   const data = Array.isArray(window._residentRows)
     ? window._residentRows
@@ -1505,6 +1571,7 @@ function filterResidents(){
 
   if(!input || !box) return;
 
+  renderResidentDemographicStats(data);
   const q = input.value.trim().toLowerCase();
 
   const filtered = data.filter(w => [
