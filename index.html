@@ -1609,6 +1609,33 @@ async function arsipIdentitasAdmin(){
       <p class="muted" style="font-size:12px;margin:6px 0 0">Pilih foto KK dan foto KTP anggota keluarga dari galeri. Sistem akan mencoba membaca data secara otomatis. Jika ada tulisan yang tidak terbaca, foto tetap disimpan sebagai arsip untuk diperiksa kemudian—tidak perlu mengetik ulang data setiap KTP.</p>
     </div>
     <div class="card">
+      <h3 style="margin-top:0">✍️ Input Data KK Manual</h3>
+      <p class="muted" style="font-size:12px">Isi data keluarga tanpa harus mengunggah foto. Anggota yang dicatat tidak otomatis dibuatkan akun login.</p>
+      <label>Nomor KK (16 digit)</label>
+      <input id="manualKkNo" inputmode="numeric" maxlength="16" placeholder="16 digit nomor KK" style="width:100%;box-sizing:border-box">
+      <label style="display:block;margin-top:8px">Nama kepala keluarga</label>
+      <input id="manualKkHead" placeholder="Nama kepala keluarga" style="width:100%;box-sizing:border-box">
+      <label style="display:block;margin-top:8px">Alamat</label>
+      <input id="manualKkAddress" placeholder="Alamat lengkap" style="width:100%;box-sizing:border-box">
+      <div id="manualKkMembers" style="margin-top:12px">
+        <div class="manual-kk-member" style="border-top:1px solid #e2e8f0;padding-top:10px;margin-top:8px">
+          <label>Nama anggota</label>
+          <input class="manual-member-name" placeholder="Nama lengkap" style="width:100%;box-sizing:border-box">
+          <label style="display:block;margin-top:6px">Hubungan keluarga</label>
+          <select class="manual-member-relation" style="width:100%;box-sizing:border-box">
+            <option value="Kepala Keluarga">Kepala Keluarga</option><option value="Istri">Istri</option><option value="Suami">Suami</option><option value="Anak">Anak</option><option value="Orang Tua">Orang Tua</option><option value="Lainnya">Lainnya</option>
+          </select>
+          <button type="button" class="btn secondary" style="margin-top:6px;padding:5px 9px" onclick="hapusBarisAnggotaManual(this)">Hapus anggota</button>
+        </div>
+      </div>
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:10px">
+        <span id="manualKkCount" class="muted" style="font-size:12px">Jumlah anggota: 1</span>
+        <button type="button" class="btn secondary" style="margin:0;padding:7px 10px" onclick="tambahBarisAnggotaManual()">＋ Anggota</button>
+      </div>
+      <button type="button" class="btn" style="width:100%;margin-top:12px" onclick="simpanDataKkManual()">Simpan Data KK Manual</button>
+      <div id="manualKkMessage" class="muted" style="font-size:12px;margin-top:8px"></div>
+    </div>
+    <div class="card">
       <b style="display:block;margin-bottom:8px">📷 Ambil dari kamera HP atau pilih file/galeri</b>
       <label>Foto Kartu Keluarga (KK)</label>
       <input id="identitasKK" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" style="display:none" onchange="tampilkanFotoKamera('KK',this)">
@@ -1654,6 +1681,47 @@ async function arsipIdentitasAdmin(){
   // Saat Ketua RT selesai mengambil foto, worker dan bahasa OCR biasanya sudah siap.
   loadTesseractIdentitas().catch(error=>console.warn("OCR akan dimuat saat diperlukan:",error));
   await muatArsipIdentitas();
+}
+
+function tambahBarisAnggotaManual(){
+  const box=document.getElementById("manualKkMembers");if(!box)return;
+  const row=document.createElement("div");row.className="manual-kk-member";
+  row.style.cssText="border-top:1px solid #e2e8f0;padding-top:10px;margin-top:8px";
+  row.innerHTML='<label>Nama anggota</label><input class="manual-member-name" placeholder="Nama lengkap" style="width:100%;box-sizing:border-box"><label style="display:block;margin-top:6px">Hubungan keluarga</label><select class="manual-member-relation" style="width:100%;box-sizing:border-box"><option value="Anak">Anak</option><option value="Istri">Istri</option><option value="Suami">Suami</option><option value="Orang Tua">Orang Tua</option><option value="Kepala Keluarga">Kepala Keluarga</option><option value="Lainnya">Lainnya</option></select><button type="button" class="btn secondary" style="margin-top:6px;padding:5px 9px" onclick="hapusBarisAnggotaManual(this)">Hapus anggota</button>';
+  box.appendChild(row);perbaruiHitungAnggotaManual();
+}
+function hapusBarisAnggotaManual(button){
+  const rows=document.querySelectorAll("#manualKkMembers .manual-kk-member");
+  if(rows.length<=1){alert("Minimal satu baris anggota tersedia.");return;}
+  button.closest(".manual-kk-member")?.remove();perbaruiHitungAnggotaManual();
+}
+function perbaruiHitungAnggotaManual(){
+  const count=document.querySelectorAll("#manualKkMembers .manual-kk-member").length;
+  const label=document.getElementById("manualKkCount");if(label)label.textContent="Jumlah anggota: "+count;
+}
+async function simpanDataKkManual(){
+  const no_kk=String(document.getElementById("manualKkNo")?.value||"").replace(/\\D/g,"");
+  const kepala_keluarga=String(document.getElementById("manualKkHead")?.value||"").trim();
+  const alamat=String(document.getElementById("manualKkAddress")?.value||"").trim();
+  const anggota=[...document.querySelectorAll("#manualKkMembers .manual-kk-member")].map(row=>({
+    nama_lengkap:row.querySelector(".manual-member-name")?.value.trim()||"",
+    hubungan_keluarga:row.querySelector(".manual-member-relation")?.value||"Lainnya"
+  })).filter(m=>m.nama_lengkap);
+  const msg=document.getElementById("manualKkMessage");
+  if(!/^\\d{16}$/.test(no_kk)){if(msg)msg.textContent="Nomor KK harus tepat 16 digit.";return;}
+  if(kepala_keluarga.length<2||!alamat){if(msg)msg.textContent="Nama kepala keluarga dan alamat wajib diisi.";return;}
+  if(!anggota.length){if(msg)msg.textContent="Isi minimal satu nama anggota keluarga.";return;}
+  try{
+    if(msg)msg.textContent="Menyimpan data...";
+    const result=await api("/api/identitas/keluarga-manual",{method:"POST",body:JSON.stringify({no_kk,kepala_keluarga,alamat,rt:"004",rw:"01",anggota})});
+    if(msg)msg.textContent=result.message||"Data KK berhasil disimpan dan menunggu verifikasi.";
+    document.getElementById("manualKkNo").value="";
+    document.getElementById("manualKkHead").value="";
+    document.getElementById("manualKkAddress").value="";
+    document.getElementById("manualKkMembers").innerHTML="";
+    tambahBarisAnggotaManual();
+    await muatArsipIdentitas();
+  }catch(error){if(msg)msg.textContent=error.message||"Data gagal disimpan.";}
 }
 
 async function muatArsipIdentitas(){
