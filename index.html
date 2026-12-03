@@ -1457,6 +1457,15 @@ async function statistikKependudukan(){
 async function residents(){
   layout("Data Warga",`
     <div class="card">
+      <h3 style="margin-top:0">Ringkasan Penduduk</h3>
+      <p class="muted" style="font-size:12px;margin-top:0">Statistik dihitung otomatis dari warga berstatus aktif berdasarkan tanggal lahir dan jenis kelamin yang tercatat.</p>
+      <div id="residentDemographicStats">Memuat statistik...</div>
+    </div>
+    <div class="card">
+      <label for="residentGangFilter">Filter Gang</label>
+      <select id="residentGangFilter" onchange="filterResidents()" style="width:100%;box-sizing:border-box;padding:10px;margin:5px 0 10px">
+        <option value="">Semua Gang</option>
+      </select>
       <input
         id="residentSearch"
         type="search"
@@ -1464,7 +1473,7 @@ async function residents(){
         oninput="filterResidents()"
         style="width:100%;box-sizing:border-box;margin-bottom:8px"
       />
-      <div id="residentCount" class="muted"></div>
+      <div id="residentCount" class="muted"></div><div class="muted" style="font-size:11px;margin-top:5px">Statistik menghitung warga aktif. Filter Gang tersedia; filter Blok belum dapat dipakai karena kolom Blok belum tersedia pada data warga.</div>
     </div>
 
     <div class="card" id="residentList">Memuat...</div>
@@ -1475,10 +1484,13 @@ async function residents(){
           onclick="addResident()">
           + Tambah Warga
         </button>
-
         <button class="btn secondary" style="width:100%;margin:0"
           onclick="exportResidents()">
           📥 Unduh Excel (CSV)
+        </button>
+        <button class="btn" style="width:100%;margin:0;grid-column:1/-1"
+          onclick="exportResidentsPdf()">
+          📄 Export Laporan Data Warga (PDF)
         </button>
       </div>
     </div>
@@ -1494,6 +1506,84 @@ async function residents(){
   }
 }
 
+function usiaWargaPadaTanggal(tanggalLahir, tanggalAcuan){
+  if(!tanggalLahir)return null;
+  const birthText=String(tanggalLahir).slice(0,10);
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(birthText))return null;
+  const [by,bm,bd]=birthText.split("-").map(Number);
+  const birth=new Date(by,bm-1,bd);
+  if(birth.getFullYear()!==by||birth.getMonth()!==bm-1||birth.getDate()!==bd)return null;
+  let age=tanggalAcuan.getFullYear()-by;
+  const month=tanggalAcuan.getMonth()-(bm-1);
+  if(month<0||(month===0&&tanggalAcuan.getDate()<bd))age--;
+  return age<0?null:age;
+}
+
+function renderResidentDemographicStats(rows){
+  const target=document.getElementById("residentDemographicStats");
+  if(!target)return;
+  const active=(Array.isArray(rows)?rows:[]).filter(w=>String(w.status_warga||"").trim().toLowerCase()==="aktif");
+  const now=new Date();
+  const today=new Date(now.getFullYear(),now.getMonth(),now.getDate());
+  const groups=[
+    {label:"Bayi (0–1 tahun)",min:0,max:1},
+    {label:"Balita (2–4 tahun)",min:2,max:4},
+    {label:"Anak-anak (5–14 tahun)",min:5,max:14},
+    {label:"Remaja (15–17 tahun)",min:15,max:17},
+    {label:"Dewasa (18–59 tahun)",min:18,max:59},
+    {label:"Lansia (60 tahun ke atas)",min:60,max:Infinity}
+  ];
+  const totals={male:0,female:0,unknownGender:0,unknownAge:0};
+  const counts=groups.map(g=>({...g,male:0,female:0,unknown:0,total:0}));
+  const unknownAge={label:"Umur belum diketahui",male:0,female:0,unknown:0,total:0};
+  for(const w of active){
+    const age=usiaWargaPadaTanggal(w.tanggal_lahir,today);
+    const gender=String(w.jenis_kelamin||"").trim().toLowerCase();
+    const male=["laki-laki","laki laki","laki","pria"].includes(gender);
+    const female=["perempuan","wanita"].includes(gender);
+    if(male)totals.male++;
+    else if(female)totals.female++;
+    else totals.unknownGender++;
+    const group=age===null?unknownAge:counts.find(g=>age>=g.min&&age<=g.max);
+    if(!group)continue;
+    group.total++;
+    if(male)group.male++;
+    else if(female)group.female++;
+    else group.unknown++;
+    if(age===null)totals.unknownAge++;
+  }
+  const card=(label,value)=>'<div class="stat"><span>'+label+'</span><b>'+value+'</b></div>';
+  const row=g=>'<tr style="border-bottom:1px solid #e2e8f0"><td style="padding:8px">'+g.label+'</td><td style="padding:8px;text-align:center">'+g.male+'</td><td style="padding:8px;text-align:center">'+g.female+'</td><td style="padding:8px;text-align:center">'+g.unknown+'</td><td style="padding:8px;text-align:center;font-weight:700">'+g.total+'</td></tr>';
+  target.innerHTML=`
+    <div class="grid" style="margin-bottom:12px">
+      ${card("Total warga aktif",active.length)}
+      ${card("Laki-laki",totals.male)}
+      ${card("Perempuan",totals.female)}
+    </div>
+    <div style="overflow-x:auto">
+      <table style="width:100%;border-collapse:collapse;font-size:12px">
+        <thead><tr style="background:#f1f5f9;text-align:left">
+          <th style="padding:8px">Kelompok usia</th><th style="padding:8px;text-align:center">Laki-laki</th><th style="padding:8px;text-align:center">Perempuan</th><th style="padding:8px;text-align:center">Belum diisi</th><th style="padding:8px;text-align:center">Total</th>
+        </tr></thead>
+        <tbody>
+          ${counts.map(row).join("")}
+          ${row(unknownAge)}
+          <tr style="background:#eff6ff;font-weight:800">
+            <td style="padding:8px">TOTAL</td>
+            <td style="padding:8px;text-align:center">${totals.male}</td>
+            <td style="padding:8px;text-align:center">${totals.female}</td>
+            <td style="padding:8px;text-align:center">${totals.unknownGender}</td>
+            <td style="padding:8px;text-align:center">${active.length}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="muted" style="font-size:11px;margin-top:9px">
+      Angka menghitung warga berstatus aktif. Data tanggal lahir atau jenis kelamin yang kosong/tidak valid tetap masuk total dan dicatat pada kolom belum diketahui.
+    </div>
+  `;
+}
+
 function filterResidents(){
   const data = Array.isArray(window._residentRows)
     ? window._residentRows
@@ -1502,12 +1592,21 @@ function filterResidents(){
   const input = document.getElementById("residentSearch");
   const box = document.getElementById("residentList");
   const count = document.getElementById("residentCount");
+  const gangFilter=document.getElementById("residentGangFilter");
 
-  if(!input || !box) return;
+  if(!box) return;
 
-  const q = input.value.trim().toLowerCase();
+  const q = input ? input.value.trim().toLowerCase() : "";
+  const selectedGang=gangFilter?gangFilter.value:"";
+  const gangs=[...new Set(data.map(w=>String(w.gang||"").trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"id"));
+  if(gangFilter){
+    const current=gangFilter.value;
+    gangFilter.innerHTML='<option value="">Semua Gang</option>'+gangs.map(g=>'<option value="'+esc(g)+'">'+esc(g)+'</option>').join("");
+    gangFilter.value=gangs.includes(current)?current:"";
+  }
+  renderResidentDemographicStats(data.filter(w=>!selectedGang||String(w.gang||"").trim()===selectedGang));
 
-  const filtered = data.filter(w => [
+  const filtered = data.filter(w => (!selectedGang||String(w.gang||"").trim()===selectedGang) && [
     w.nama_lengkap, w.nama, w.nik, w.no_kk,
     w.no_hp, w.alamat, w.gang, w.status_warga, w.hubungan_keluarga
   ].some(v => String(v || "").toLowerCase().includes(q)));
@@ -1609,6 +1708,33 @@ async function arsipIdentitasAdmin(){
       <p class="muted" style="font-size:12px;margin:6px 0 0">Pilih foto KK dan foto KTP anggota keluarga dari galeri. Sistem akan mencoba membaca data secara otomatis. Jika ada tulisan yang tidak terbaca, foto tetap disimpan sebagai arsip untuk diperiksa kemudian—tidak perlu mengetik ulang data setiap KTP.</p>
     </div>
     <div class="card">
+      <h3 style="margin-top:0">✍️ Input Data KK Manual</h3>
+      <p class="muted" style="font-size:12px">Isi data keluarga tanpa harus mengunggah foto. Anggota yang dicatat tidak otomatis dibuatkan akun login.</p>
+      <label>Nomor KK (16 digit)</label>
+      <input id="manualKkNo" inputmode="numeric" maxlength="16" placeholder="16 digit nomor KK" style="width:100%;box-sizing:border-box">
+      <label style="display:block;margin-top:8px">Nama kepala keluarga</label>
+      <input id="manualKkHead" placeholder="Nama kepala keluarga" style="width:100%;box-sizing:border-box">
+      <label style="display:block;margin-top:8px">Alamat</label>
+      <input id="manualKkAddress" placeholder="Alamat lengkap" style="width:100%;box-sizing:border-box">
+      <div id="manualKkMembers" style="margin-top:12px">
+        <div class="manual-kk-member" style="border-top:1px solid #e2e8f0;padding-top:10px;margin-top:8px">
+          <label>Nama anggota</label>
+          <input class="manual-member-name" placeholder="Nama lengkap" style="width:100%;box-sizing:border-box">
+          <label style="display:block;margin-top:6px">Hubungan keluarga</label>
+          <select class="manual-member-relation" style="width:100%;box-sizing:border-box">
+            <option value="Kepala Keluarga">Kepala Keluarga</option><option value="Istri">Istri</option><option value="Suami">Suami</option><option value="Anak">Anak</option><option value="Orang Tua">Orang Tua</option><option value="Lainnya">Lainnya</option>
+          </select>
+          <button type="button" class="btn secondary" style="margin-top:6px;padding:5px 9px" onclick="hapusBarisAnggotaManual(this)">Hapus anggota</button>
+        </div>
+      </div>
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:10px">
+        <span id="manualKkCount" class="muted" style="font-size:12px">Jumlah anggota: 1</span>
+        <button type="button" class="btn secondary" style="margin:0;padding:7px 10px" onclick="tambahBarisAnggotaManual()">＋ Anggota</button>
+      </div>
+      <button type="button" class="btn" style="width:100%;margin-top:12px" onclick="simpanDataKkManual()">Simpan Data KK Manual</button>
+      <div id="manualKkMessage" class="muted" style="font-size:12px;margin-top:8px"></div>
+    </div>
+    <div class="card">
       <b style="display:block;margin-bottom:8px">📷 Ambil dari kamera HP atau pilih file/galeri</b>
       <label>Foto Kartu Keluarga (KK)</label>
       <input id="identitasKK" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" style="display:none" onchange="tampilkanFotoKamera('KK',this)">
@@ -1656,11 +1782,53 @@ async function arsipIdentitasAdmin(){
   await muatArsipIdentitas();
 }
 
+function tambahBarisAnggotaManual(){
+  const box=document.getElementById("manualKkMembers");if(!box)return;
+  const row=document.createElement("div");row.className="manual-kk-member";
+  row.style.cssText="border-top:1px solid #e2e8f0;padding-top:10px;margin-top:8px";
+  row.innerHTML='<label>Nama anggota</label><input class="manual-member-name" placeholder="Nama lengkap" style="width:100%;box-sizing:border-box"><label style="display:block;margin-top:6px">Hubungan keluarga</label><select class="manual-member-relation" style="width:100%;box-sizing:border-box"><option value="Anak">Anak</option><option value="Istri">Istri</option><option value="Suami">Suami</option><option value="Orang Tua">Orang Tua</option><option value="Kepala Keluarga">Kepala Keluarga</option><option value="Lainnya">Lainnya</option></select><button type="button" class="btn secondary" style="margin-top:6px;padding:5px 9px" onclick="hapusBarisAnggotaManual(this)">Hapus anggota</button>';
+  box.appendChild(row);perbaruiHitungAnggotaManual();
+}
+function hapusBarisAnggotaManual(button){
+  const rows=document.querySelectorAll("#manualKkMembers .manual-kk-member");
+  if(rows.length<=1){alert("Minimal satu baris anggota tersedia.");return;}
+  button.closest(".manual-kk-member")?.remove();perbaruiHitungAnggotaManual();
+}
+function perbaruiHitungAnggotaManual(){
+  const count=document.querySelectorAll("#manualKkMembers .manual-kk-member").length;
+  const label=document.getElementById("manualKkCount");if(label)label.textContent="Jumlah anggota: "+count;
+}
+async function simpanDataKkManual(){
+  const no_kk=String(document.getElementById("manualKkNo")?.value||"").replace(/\D/g,"");
+  const kepala_keluarga=String(document.getElementById("manualKkHead")?.value||"").trim();
+  const alamat=String(document.getElementById("manualKkAddress")?.value||"").trim();
+  const anggota=[...document.querySelectorAll("#manualKkMembers .manual-kk-member")].map(row=>({
+    nama_lengkap:row.querySelector(".manual-member-name")?.value.trim()||"",
+    hubungan_keluarga:row.querySelector(".manual-member-relation")?.value||"Lainnya"
+  })).filter(m=>m.nama_lengkap);
+  const msg=document.getElementById("manualKkMessage");
+  if(!/^\d{16}$/.test(no_kk)){if(msg)msg.textContent="Nomor KK harus tepat 16 digit.";return;}
+  if(kepala_keluarga.length<2||!alamat){if(msg)msg.textContent="Nama kepala keluarga dan alamat wajib diisi.";return;}
+  if(!anggota.length){if(msg)msg.textContent="Isi minimal satu nama anggota keluarga.";return;}
+  try{
+    if(msg)msg.textContent="Menyimpan data...";
+    const result=await api("/api/identitas/keluarga-manual",{method:"POST",body:JSON.stringify({no_kk,kepala_keluarga,alamat,rt:"004",rw:"01",anggota})});
+    if(msg)msg.textContent=result.message||"Data KK berhasil disimpan dan menunggu verifikasi.";
+    document.getElementById("manualKkNo").value="";
+    document.getElementById("manualKkHead").value="";
+    document.getElementById("manualKkAddress").value="";
+    document.getElementById("manualKkMembers").innerHTML="";
+    tambahBarisAnggotaManual();
+    await muatArsipIdentitas();
+  }catch(error){if(msg)msg.textContent=error.message||"Data gagal disimpan.";}
+}
+
 async function muatArsipIdentitas(){
   try{
     const [data,residents]=await Promise.all([api("/api/identitas"),api("/api/residents")]);
     window._identitasFamilies=data.families||[];
     window._identitasDocuments=data.documents||[];
+    window._identitasMembers=data.members||[];
     window._identitasResidents=Array.isArray(residents)?residents:[];
     renderArsipIdentitas();
   }catch(e){
@@ -1710,6 +1878,8 @@ function renderArsipIdentitas(){
     return `<div style="border:1px solid #dbe5f2;border-radius:12px;padding:11px;margin:10px 0">
       <b>🏠 ${esc(f.kepala_keluarga||"Keluarga")}</b>
       <div class="muted" style="font-size:11px;margin:3px 0 8px">No. KK: •••• ${esc(String(f.no_kk||"").slice(-4))} · ${esc(f.alamat||"")}</div>
+      <b style="font-size:12px">Anggota keluarga (${(window._identitasMembers||[]).filter(m=>String(m.keluarga_id)===String(f.id)).length})</b>
+      <div style="font-size:11px;margin:5px 0 10px">${(window._identitasMembers||[]).filter(m=>String(m.keluarga_id)===String(f.id)).map(m=>'<div style="padding:5px 0;border-bottom:1px solid #f1f5f9">'+esc(m.nama_lengkap)+' · '+esc(m.hubungan_keluarga)+' · '+(m.status_verifikasi==='terverifikasi'?'Terverifikasi':m.status_verifikasi==='perlu_perbaikan'?'Perlu perbaikan':'Menunggu verifikasi')+'</div>').join('')||'<span class="muted">Belum ada anggota manual.</span>'}</div>
       <b style="font-size:12px">Kartu Keluarga (${kk.length})</b>${kk.map(docCard).join("")||'<p class="muted" style="font-size:12px">KK belum diunggah.</p>'}
       <b style="font-size:12px;display:block;margin-top:10px">KTP Anggota (${ktp.length})</b>${ktp.map(docCard).join("")||'<p class="muted" style="font-size:12px">KTP belum diunggah.</p>'}
       <button class="btn secondary" style="width:100%;margin:8px 0 0;font-size:12px" onclick="cetakSalinanDataKeluarga(${Number(f.id)})">📄 Cetak Salinan Data Keluarga</button>
@@ -2708,6 +2878,63 @@ async function deactivateResident(id){
 
   function exportResidents(){
   window.location.href="/api/residents/export";
+}
+
+function exportResidentsPdf(){
+  const rows=Array.isArray(window._residentRows)?window._residentRows:[];
+  if(!rows.length){alert("Data warga belum selesai dimuat. Muat ulang halaman lalu coba kembali.");return;}
+  const active=rows.filter(w=>String(w.status_warga||"").trim().toLowerCase()==="aktif");
+  const now=new Date();
+  const today=new Date(now.getFullYear(),now.getMonth(),now.getDate());
+  const groups=[
+    {label:"Bayi (0–1 tahun)",min:0,max:1},
+    {label:"Balita (2–4 tahun)",min:2,max:4},
+    {label:"Anak-anak (5–14 tahun)",min:5,max:14},
+    {label:"Remaja (15–17 tahun)",min:15,max:17},
+    {label:"Dewasa (18–59 tahun)",min:18,max:59},
+    {label:"Lansia (60 tahun ke atas)",min:60,max:Infinity}
+  ];
+  const ageGroup=w=>{
+    const age=usiaWargaPadaTanggal(w.tanggal_lahir,today);
+    if(age===null)return {age:null,label:"Umur belum diketahui"};
+    return {age,label:groups.find(g=>age>=g.min&&age<=g.max)?.label||"Umur belum diketahui"};
+  };
+  const gender=w=>{
+    const value=String(w.jenis_kelamin||"").trim().toLowerCase();
+    if(["laki-laki","laki laki","laki","pria"].includes(value))return "Laki-laki";
+    if(["perempuan","wanita"].includes(value))return "Perempuan";
+    return "Belum diisi";
+  };
+  const countByGender=active.reduce((a,w)=>{a[gender(w)]=(a[gender(w)]||0)+1;return a;},{});
+  const ageCounts=groups.map(g=>{
+    const list=active.filter(w=>{const age=ageGroup(w).age;return age!==null&&age>=g.min&&age<=g.max;});
+    return {label:g.label,total:list.length,male:list.filter(w=>gender(w)==="Laki-laki").length,female:list.filter(w=>gender(w)==="Perempuan").length,unknown:list.filter(w=>gender(w)==="Belum diisi").length};
+  });
+  const unknownAge=active.filter(w=>ageGroup(w).age===null);
+  const kkSet=new Set(active.map(w=>String(w.no_kk||"").trim()).filter(Boolean));
+  const escHtml=value=>String(value??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
+  const fmt=value=>value?escHtml(value):"—";
+  const dateLabel=today.toLocaleDateString("id-ID",{day:"2-digit",month:"long",year:"numeric"});
+  const summaryRows=ageCounts.map(g=>"<tr><td>"+g.label+"</td><td>"+g.male+"</td><td>"+g.female+"</td><td>"+g.unknown+"</td><td><b>"+g.total+"</b></td></tr>").join("");
+  const people=active.slice().sort((a,b)=>String(a.nama_lengkap||"").localeCompare(String(b.nama_lengkap||""),"id")).map((w,i)=>{
+    const age=ageGroup(w);
+    return "<tr><td>"+(i+1)+"</td><td>"+fmt(w.nama_lengkap||w.nama)+"</td><td>"+fmt(w.no_kk)+"</td><td>"+gender(w)+"</td><td>"+(age.age===null?"—":age.age+" tahun")+"</td><td>"+age.label+"</td><td>"+fmt(w.hubungan_keluarga)+"</td><td>"+fmt(w.gang)+"</td><td>"+fmt(w.alamat)+"</td></tr>";
+  }).join("");
+  const popup=window.open("","_blank");
+  if(!popup){alert("Jendela laporan diblokir browser. Izinkan pop-up untuk aplikasi RT TBK lalu coba kembali.");return;}
+  const html=[
+    "<!doctype html><html lang='id'><head><meta charset='utf-8'><title>Laporan Data Kependudukan RT 004</title>",
+    "<style>@page{size:A4 landscape;margin:12mm}*{box-sizing:border-box}body{font-family:Arial,sans-serif;color:#172033;font-size:10px;margin:0}h1{font-size:18px;margin:0 0 4px;text-align:center}h2{font-size:12px;margin:0 0 12px;text-align:center;font-weight:normal}.meta{display:flex;justify-content:space-between;border-top:2px solid #243b53;border-bottom:1px solid #9aa8b8;padding:7px 0;margin-bottom:12px}.cards{display:flex;gap:8px;margin:10px 0}.card{flex:1;border:1px solid #cbd5e1;border-radius:5px;padding:8px}.card b{display:block;font-size:16px;margin-top:4px}h3{font-size:12px;margin:14px 0 6px}table{width:100%;border-collapse:collapse;font-size:9px}th,td{border:1px solid #cbd5e1;padding:5px;text-align:left;vertical-align:top}th{background:#edf2f7}.note{font-size:9px;color:#475569;margin-top:8px}.sign{display:flex;justify-content:space-between;margin-top:32px;text-align:center}.sign div{width:30%}.line{margin-top:48px;border-top:1px solid #334155;padding-top:5px}.actions{margin:12px 0;text-align:right}.actions button{padding:8px 14px}@media print{.actions{display:none}tr{break-inside:avoid}thead{display:table-header-group}}</style></head><body>",
+    "<h1>LAPORAN DATA KEPENDUDUKAN</h1><h2>RT 004 / RW 01 · TAMAN BALI KAHURIPAN</h2>",
+    "<div class='meta'><span>Tanggal laporan: "+dateLabel+"</span><span>Dasar data: Data Warga berstatus aktif</span></div>",
+    "<div class='cards'><div class='card'>Total warga aktif<b>"+active.length+"</b></div><div class='card'>Laki-laki<b>"+(countByGender["Laki-laki"]||0)+"</b></div><div class='card'>Perempuan<b>"+(countByGender["Perempuan"]||0)+"</b></div><div class='card'>Jenis kelamin belum diisi<b>"+(countByGender["Belum diisi"]||0)+"</b></div><div class='card'>Keluarga/No. KK tercatat<b>"+kkSet.size+"</b></div></div>",
+    "<h3>Rekapitulasi menurut kelompok umur</h3><table><thead><tr><th>Kelompok umur</th><th>Laki-laki</th><th>Perempuan</th><th>Belum diisi</th><th>Total</th></tr></thead><tbody>"+summaryRows+"<tr><td>Umur belum diketahui</td><td>"+unknownAge.filter(w=>gender(w)==="Laki-laki").length+"</td><td>"+unknownAge.filter(w=>gender(w)==="Perempuan").length+"</td><td>"+unknownAge.filter(w=>gender(w)==="Belum diisi").length+"</td><td><b>"+unknownAge.length+"</b></td></tr></tbody></table>",
+    "<h3>Daftar warga aktif</h3><table><thead><tr><th>No.</th><th>Nama warga</th><th>Nomor KK</th><th>Jenis kelamin</th><th>Umur</th><th>Kelompok umur</th><th>Hubungan keluarga</th><th>Gang</th><th>Alamat</th></tr></thead><tbody>"+(people||"<tr><td colspan='9'>Belum ada data warga aktif.</td></tr>")+"</tbody></table>",
+    "<p class='note'>Catatan: NIK dan nomor HP tidak dicantumkan dalam laporan ini. Data umur dihitung dari tanggal lahir yang tercatat pada tanggal laporan. Data kosong/tidak valid ditandai belum diketahui. Anggota keluarga manual yang belum diverifikasi dan belum terhubung ke Data Warga tidak dihitung sebagai warga aktif.</p>",
+    "<div class='sign'><div>Mengetahui,<br>Kepala Desa/Lurah<div class='line'>(........................................)</div></div><div>Ketua RT 004 / RW 01<div class='line'>(........................................)</div></div><div>Sekretaris RT<div class='line'>(........................................)</div></div></div>",
+    "<div class='actions'><button onclick='window.print()'>Cetak / Simpan sebagai PDF</button></div></body></html>"
+  ].join("");
+  popup.document.open();popup.document.write(html);popup.document.close();
 }
 
 function addResident(){
