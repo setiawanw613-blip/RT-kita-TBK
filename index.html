@@ -1457,6 +1457,15 @@ async function statistikKependudukan(){
 async function residents(){
   layout("Data Warga",`
     <div class="card">
+      <h3 style="margin-top:0">Ringkasan Penduduk</h3>
+      <p class="muted" style="font-size:12px;margin-top:0">Statistik dihitung otomatis dari warga berstatus aktif berdasarkan tanggal lahir dan jenis kelamin yang tercatat.</p>
+      <div id="residentDemographicStats">Memuat statistik...</div>
+    </div>
+    <div class="card">
+      <label for="residentGangFilter">Filter Gang</label>
+      <select id="residentGangFilter" onchange="filterResidents()" style="width:100%;box-sizing:border-box;padding:10px;margin:5px 0 10px">
+        <option value="">Semua Gang</option>
+      </select>
       <input
         id="residentSearch"
         type="search"
@@ -1494,6 +1503,73 @@ async function residents(){
   }
 }
 
+function usiaWargaPadaTanggal(tanggalLahir, tanggalAcuan){
+  if(!tanggalLahir)return null;
+  const birthText=String(tanggalLahir).slice(0,10);
+  if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(birthText))return null;
+  const [by,bm,bd]=birthText.split("-").map(Number);
+  const birth=new Date(by,bm-1,bd);
+  if(birth.getFullYear()!==by||birth.getMonth()!==bm-1||birth.getDate()!==bd)return null;
+  let age=tanggalAcuan.getFullYear()-by;
+  const month=tanggalAcuan.getMonth()-(bm-1);
+  if(month<0||(month===0&&tanggalAcuan.getDate()<bd))age--;
+  return age<0?null:age;
+}
+
+function renderResidentDemographicStats(rows){
+  const target=document.getElementById("residentDemographicStats");
+  if(!target)return;
+  const active=(Array.isArray(rows)?rows:[]).filter(w=>String(w.status_warga||"").trim().toLowerCase()==="aktif");
+  const now=new Date();
+  const today=new Date(now.getFullYear(),now.getMonth(),now.getDate());
+  const groups=[
+    {label:"Bayi (0–1 tahun)",min:0,max:1},
+    {label:"Balita (2–4 tahun)",min:2,max:4},
+    {label:"Anak-anak (5–14 tahun)",min:5,max:14},
+    {label:"Remaja (15–17 tahun)",min:15,max:17},
+    {label:"Dewasa (18–59 tahun)",min:18,max:59},
+    {label:"Lansia (60 tahun ke atas)",min:60,max:Infinity}
+  ];
+  const totals={male:0,female:0,unknownGender:0,unknownAge:0};
+  const counts=groups.map(g=>({...g,male:0,female:0,unknown:0,total:0}));
+  for(const w of active){
+    const age=usiaWargaPadaTanggal(w.tanggal_lahir,today);
+    const gender=String(w.jenis_kelamin||"").trim().toLowerCase();
+    if(gender==="laki-laki"||gender==="laki laki"||gender==="pria")totals.male++;
+    else if(gender==="perempuan"||gender==="wanita")totals.female++;
+    else totals.unknownGender++;
+    if(age===null){totals.unknownAge++;continue;}
+    const group=counts.find(g=>age>=g.min&&age<=g.max);
+    if(!group)continue;
+    group.total++;
+    if(gender==="laki-laki"||gender==="laki laki"||gender==="pria")group.male++;
+    else if(gender==="perempuan"||gender==="wanita")group.female++;
+    else group.unknown++;
+  }
+  const card=(label,value)=>'<div class="stat"><span>'+label+'</span><b>'+value+'</b></div>';
+  target.innerHTML=`
+    <div class="grid" style="margin-bottom:12px">
+      ${card("Total warga aktif",active.length)}
+      ${card("Laki-laki",totals.male)}
+      ${card("Perempuan",totals.female)}
+    </div>
+    <div style="overflow-x:auto">
+      <table style="width:100%;border-collapse:collapse;font-size:12px">
+        <thead><tr style="background:#f1f5f9;text-align:left">
+          <th style="padding:8px">Kelompok usia</th><th style="padding:8px;text-align:center">Laki-laki</th><th style="padding:8px;text-align:center">Perempuan</th><th style="padding:8px;text-align:center">Total</th>
+        </tr></thead>
+        <tbody>
+          ${counts.map(g=>'<tr style="border-bottom:1px solid #e2e8f0"><td style="padding:8px">'+g.label+'</td><td style="padding:8px;text-align:center">'+g.male+'</td><td style="padding:8px;text-align:center">'+g.female+'</td><td style="padding:8px;text-align:center;font-weight:700">'+g.total+'</td></tr>').join("")}
+        </tbody>
+      </table>
+    </div>
+    <div class="muted" style="font-size:11px;margin-top:9px">
+      Umur belum diketahui: ${totals.unknownAge} warga · Jenis kelamin belum diisi: ${totals.unknownGender} warga.
+      ${groups.reduce((sum,g)=>sum+counts.find(x=>x.label===g.label).total,0)+totals.unknownAge===active.length?"":" "}
+    </div>
+  `;
+}
+
 function filterResidents(){
   const data = Array.isArray(window._residentRows)
     ? window._residentRows
@@ -1502,12 +1578,21 @@ function filterResidents(){
   const input = document.getElementById("residentSearch");
   const box = document.getElementById("residentList");
   const count = document.getElementById("residentCount");
+  const gangFilter=document.getElementById("residentGangFilter");
 
-  if(!input || !box) return;
+  if(!box) return;
 
-  const q = input.value.trim().toLowerCase();
+  const q = input ? input.value.trim().toLowerCase() : "";
+  const selectedGang=gangFilter?gangFilter.value:"";
+  const gangs=[...new Set(data.map(w=>String(w.gang||"").trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"id"));
+  if(gangFilter){
+    const current=gangFilter.value;
+    gangFilter.innerHTML='<option value="">Semua Gang</option>'+gangs.map(g=>'<option value="'+esc(g)+'">'+esc(g)+'</option>').join("");
+    gangFilter.value=gangs.includes(current)?current:"";
+  }
+  renderResidentDemographicStats(data.filter(w=>!selectedGang||String(w.gang||"").trim()===selectedGang));
 
-  const filtered = data.filter(w => [
+  const filtered = data.filter(w => (!selectedGang||String(w.gang||"").trim()===selectedGang) && [
     w.nama_lengkap, w.nama, w.nik, w.no_kk,
     w.no_hp, w.alamat, w.gang, w.status_warga, w.hubungan_keluarga
   ].some(v => String(v || "").toLowerCase().includes(q)));
