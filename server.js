@@ -1500,7 +1500,7 @@ app.get("/api/statistik-kependudukan", requireAdmin, async (req, res) => {
 app.get("/api/dashboard", requireAdmin, async (req, res) => {
   try {
     const warga = await supabaseRequest("warga", {
-      query: "select=id&limit=1000"
+      query: "select=id&status_warga=eq.aktif&limit=5000"
     });
 
     const surat = await supabaseRequest("pengajuan_surat", {
