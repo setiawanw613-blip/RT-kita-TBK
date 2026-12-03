@@ -2029,16 +2029,16 @@ app.post("/api/residents", requireAdmin, async (req, res) => {
     if (!nama) {
       return res.status(400).json({ ok: false, message: "Nama lengkap wajib diisi." });
     }
-    if (nikInput && !/^\\d{16}$/.test(nikInput)) {
+    if (nikInput && !/^\d{16}$/.test(nikInput)) {
       return res.status(400).json({ ok: false, message: "NIK harus 16 digit atau dikosongkan jika belum ada." });
     }
-    if (noKkInput && !/^\\d{16}$/.test(noKkInput)) {
+    if (noKkInput && !/^\d{16}$/.test(noKkInput)) {
       return res.status(400).json({ ok: false, message: "No. KK harus 16 digit atau dikosongkan jika belum tersedia." });
     }
     if (jenisKelaminInput && !["Laki-laki", "Perempuan"].includes(jenisKelaminInput)) {
       return res.status(400).json({ ok: false, message: "Pilihan jenis kelamin tidak valid." });
     }
-    if (tanggalLahirInput && !/^\\d{4}-\\d{2}-\\d{2}$/.test(tanggalLahirInput)) {
+    if (tanggalLahirInput && !/^\d{4}-\d{2}-\d{2}$/.test(tanggalLahirInput)) {
       return res.status(400).json({ ok: false, message: "Tanggal lahir tidak valid." });
     }
 
