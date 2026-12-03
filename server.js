@@ -2254,6 +2254,39 @@ app.post("/api/identitas/keluarga", requireAdmin, async (req, res) => {
 });
 
 
+app.post("/api/identitas/keluarga-manual", requireAdmin, async(req,res)=>{
+  try{
+    const no_kk=String(req.body?.no_kk||"").replace(/\\D/g,"");
+    const kepala_keluarga=String(req.body?.kepala_keluarga||"").trim().slice(0,120);
+    const alamat=String(req.body?.alamat||"").trim().slice(0,500);
+    const rt=String(req.body?.rt||"004").trim().slice(0,8);
+    const rw=String(req.body?.rw||"01").trim().slice(0,8);
+    const members=Array.isArray(req.body?.anggota)?req.body.anggota.slice(0,40):[];
+    if(!/^\\d{16}$/.test(no_kk)||kepala_keluarga.length<2||!alamat||!members.length)
+      return res.status(400).json({ok:false,message:"Nomor KK 16 digit, kepala keluarga, alamat, dan minimal satu anggota wajib diisi."});
+    const allowed=["Kepala Keluarga","Istri","Suami","Anak","Orang Tua","Lainnya"];
+    const clean=members.map(m=>({nama_lengkap:String(m?.nama_lengkap||"").trim().slice(0,120),hubungan_keluarga:String(m?.hubungan_keluarga||"Lainnya").trim()})).filter(m=>m.nama_lengkap.length>=2&&allowed.includes(m.hubungan_keluarga));
+    if(!clean.length||clean.length!==members.length)return res.status(400).json({ok:false,message:"Periksa nama dan hubungan setiap anggota keluarga."});
+    const found=await supabaseRequest("keluarga",{query:"select=id,no_kk,kepala_keluarga,alamat,rt,rw&no_kk=eq."+encodeURIComponent(no_kk)+"&limit=1"});
+    let family=Array.isArray(found)?found[0]:null;
+    if(family){
+      const existingMembers=await supabaseRequest("anggota_keluarga",{query:"select=id&keluarga_id=eq."+encodeURIComponent(String(family.id))+"&limit=1"});
+      if(Array.isArray(existingMembers)&&existingMembers.length)
+        return res.status(409).json({ok:false,message:"Data anggota untuk nomor KK ini sudah pernah dimasukkan. Buka data keluarga untuk menghindari data ganda."});
+    }else{
+      const inserted=await supabaseRequest("keluarga",{method:"POST",body:{no_kk,kepala_keluarga,alamat,rt,rw}});
+      family=Array.isArray(inserted)?inserted[0]:inserted;
+    }
+    if(!family?.id)throw new Error("Data keluarga gagal dibuat.");
+    const rows=clean.map(m=>({...m,keluarga_id:Number(family.id),status_verifikasi:"menunggu_verifikasi"}));
+    await supabaseRequest("anggota_keluarga",{method:"POST",body:rows});
+    res.status(201).json({ok:true,family_id:family.id,jumlah_anggota:rows.length,message:"Data KK dan "+rows.length+" anggota berhasil dicatat. Semua anggota menunggu verifikasi; tidak ada akun login yang dibuat."});
+  }catch(error){
+    console.error("MANUAL FAMILY ENTRY ERROR:",error);
+    res.status(500).json({ok:false,message:"Data KK belum berhasil disimpan. Pastikan migrasi anggota_keluarga sudah diterapkan."});
+  }
+});
+
 app.post("/api/identitas/keluarga-otomatis", requireAdmin, async (req,res) => {
   try {
     const no_kk=String(req.body?.no_kk||"").replace(/\D/g,"");
