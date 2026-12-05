@@ -2328,7 +2328,7 @@ app.patch("/api/identitas/keluarga/:id", requireAdmin, async(req,res)=>{
     const id=String(req.params.id||"");
     const gang=String(req.body?.gang||"").trim().slice(0,80);
     const status_hunian=String(req.body?.status_hunian||"").trim();
-    if(!/^\\d+$/.test(id)||!["Warga Tetap","Warga Kontrak","Menumpang","Kos","Lainnya"].includes(status_hunian))
+    if(!/^\d+$/.test(id)||!["Warga Tetap","Warga Kontrak","Menumpang","Kos","Lainnya"].includes(status_hunian))
       return res.status(400).json({ok:false,message:"Data Gang atau Status Hunian tidak valid."});
     const rows=await supabaseRequest("keluarga",{query:"select=id,no_kk&id=eq."+encodeURIComponent(id)+"&limit=1"});
     const family=Array.isArray(rows)?rows[0]:null;
@@ -2829,6 +2829,7 @@ app.post("/api/identitas/:id/anggota", requireAdmin, async(req,res)=>{
           nama_lengkap:nama,nik,no_kk:family.no_kk,jenis_kelamin:jenisKelamin,
           tempat_lahir:tempatLahir||null,tanggal_lahir:tanggalLahir||null,
           alamat:family.alamat||"",rt:family.rt||"04",rw:family.rw||"01",
+          gang:family.gang||null,status_hunian:family.status_hunian||"Warga Tetap",
           hubungan_keluarga:hubungan,keluarga_id:doc.keluarga_id,
           status_warga:"menunggu_verifikasi"
         }
