@@ -1723,6 +1723,10 @@ async function arsipIdentitasAdmin(){
       <input id="manualKkHead" placeholder="Nama kepala keluarga" style="width:100%;box-sizing:border-box">
       <label>Tempat lahir Kepala Keluarga</label><input id="manualKkHeadTempatLahir" placeholder="Kota tempat lahir" style="width:100%;box-sizing:border-box">
       <label>Tanggal lahir Kepala Keluarga</label><input id="manualKkHeadTanggalLahir" type="date" style="width:100%;box-sizing:border-box">
+      <label style="display:block;margin-top:8px">Status KTP Kepala Keluarga</label>
+      <select id="manualKkHeadStatusKtp" style="width:100%;box-sizing:border-box">
+        <option value="">Pilih status KTP</option><option>Sudah KTP sini</option><option>Masih KTP luar</option><option>Belum punya KTP</option>
+      </select>
       <label style="display:block;margin-top:8px">Alamat</label>
       <input id="manualKkAddress" placeholder="Alamat lengkap" style="width:100%;box-sizing:border-box">
       <label style="display:block;margin-top:8px">Gang / Blok</label>
@@ -1758,13 +1762,14 @@ async function arsipIdentitasAdmin(){
     <div class="card">
       <b style="display:block;margin-bottom:8px">📷 Ambil dari kamera HP atau pilih file/galeri</b>
       <label>Foto Kartu Keluarga (KK)</label>
-      <input id="identitasKK" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" style="display:none" onchange="tampilkanFotoKamera('KK',this)">
-      <input id="identitasKKFile" type="file" accept="image/*" style="display:none" onchange="tampilkanFotoKamera('KK',this)">
+      <input id="identitasKK" type="file" accept="image/*" capture="environment" style="display:none" onchange="tampilkanFotoKamera('KK',this)">
+      <input id="identitasKKFile" type="file" accept="image/*,.heic,.heif" style="display:none" onchange="tampilkanFotoKamera('KK',this)">
       <div style="display:flex;gap:8px;margin:7px 0 14px">
         <button class="btn secondary" type="button" style="flex:1" onclick="document.getElementById('identitasKK').click()">📷 Kamera KK</button>
         <button class="btn secondary" type="button" style="flex:1" onclick="document.getElementById('identitasKKFile').click()">📁 File / Galeri KK</button>
       </div>
-      <div id="identitasKKStatus" class="muted" style="font-size:12px;margin-bottom:12px">Belum ada foto KK.</div>
+      <div id="identitasKKStatus" class="muted" style="font-size:12px;margin-bottom:6px">Belum ada foto KK. Pilih Kamera KK untuk memotret langsung atau File / Galeri KK untuk memilih foto yang sudah ada.</div>
+      <div id="identitasKKPreview" style="margin:6px 0 12px"></div>
       <div style="border:1px solid #bfdbfe;background:#eff6ff;border-radius:10px;padding:10px;margin:8px 0 14px">
         <b style="font-size:13px">Data KK (cadangan jika OCR tidak terbaca)</b>
         <label style="display:block;margin-top:7px">Nomor KK 16 digit</label>
@@ -1832,7 +1837,9 @@ async function simpanDataKkManual(){
     tempat_lahir:row.querySelector(".manual-member-tempat-lahir")?.value.trim()||"",
     tanggal_lahir:row.querySelector(".manual-member-relation")?.value==="Kepala Keluarga"?(document.getElementById("manualKkHeadTanggalLahir")?.value||""):(row.querySelector(".manual-member-tanggal-lahir")?.value||""),
     tempat_lahir:row.querySelector(".manual-member-relation")?.value==="Kepala Keluarga"?(document.getElementById("manualKkHeadTempatLahir")?.value.trim()||""):(row.querySelector(".manual-member-tempat-lahir")?.value.trim()||""),
-    status_ktp:row.querySelector(".manual-member-status-ktp")?.value||null
+    status_ktp:row.querySelector(".manual-member-relation")?.value==="Kepala Keluarga"
+      ?(document.getElementById("manualKkHeadStatusKtp")?.value||null)
+      :(row.querySelector(".manual-member-status-ktp")?.value||null)
   })).filter(m=>m.nama_lengkap);
   const msg=document.getElementById("manualKkMessage");
   if(!/^\d{16}$/.test(no_kk)){if(msg)msg.textContent="Nomor KK harus tepat 16 digit.";return;}
@@ -2081,7 +2088,20 @@ async function tampilkanFotoKamera(jenis,input){
   try{
     const ready=await normalisasiFotoIdentitas(file);
     window._identitasKkFile=ready;
-    if(status)status.textContent="✓ Foto KK siap: "+ready.name+" ("+(ready.size/1024/1024).toFixed(1)+" MB)";
+    const preview=document.getElementById("identitasKKPreview");
+    if(preview){
+      const url=URL.createObjectURL(ready);
+      preview.innerHTML="";
+      const img=document.createElement("img");
+      img.src=url;img.alt="Pratinjau foto Kartu Keluarga";
+      img.style.cssText="display:block;width:100%;max-height:260px;object-fit:contain;border:1px solid #cbd5e1;border-radius:10px;background:#f8fafc";
+      preview.appendChild(img);
+      const remove=document.createElement("button");
+      remove.type="button";remove.className="btn secondary";remove.textContent="Hapus foto KK";remove.style.cssText="margin-top:6px;padding:6px 10px";
+      remove.onclick=()=>{window._identitasKkFile=null;preview.innerHTML="";if(status)status.textContent="Foto KK dihapus. Silakan pilih kamera atau galeri kembali.";};
+      preview.appendChild(remove);
+    }
+    if(status)status.textContent="✓ Foto KK siap disimpan: "+ready.name+" ("+(ready.size/1024/1024).toFixed(1)+" MB). Tekan Simpan Arsip KK & KTP untuk menyimpan.";
   }catch(error){
     if(status)status.textContent="Foto KK belum ditambahkan.";
     alert(error.message||"Foto KK tidak dapat dibaca.");
