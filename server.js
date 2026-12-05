@@ -2681,6 +2681,54 @@ app.patch("/api/identitas/anggota/:id/verify", requireAdmin, async(req,res)=>{
     const status=String(req.body?.status_verifikasi||"");
     if(!/^\d+$/.test(id)||!["terverifikasi","perlu_perbaikan","menunggu_verifikasi"].includes(status))
       return res.status(400).json({ok:false,message:"Status verifikasi anggota tidak valid."});
+
+    const memberRows=await supabaseRequest("anggota_keluarga",{
+      query:"select=id,keluarga_id,nama_lengkap,hubungan_keluarga,status_verifikasi,warga_id&id=eq."+encodeURIComponent(id)+"&limit=1"
+    });
+    const member=Array.isArray(memberRows)?memberRows[0]:null;
+    if(!member)return res.status(404).json({ok:false,message:"Anggota keluarga tidak ditemukan."});
+
+    // Anggota KK yang disetujui dibuat sebagai data penduduk sementara.
+    // NIK, tanggal lahir, jenis kelamin, dan data lain yang belum tersedia tetap kosong.
+    if(status==="terverifikasi" && !member.warga_id){
+      const familyRows=await supabaseRequest("keluarga",{
+        query:"select=id,no_kk,alamat,rt,rw&id=eq."+encodeURIComponent(member.keluarga_id)+"&limit=1"
+      });
+      const family=Array.isArray(familyRows)?familyRows[0]:null;
+      if(!family)return res.status(404).json({ok:false,message:"Arsip KK anggota tidak ditemukan."});
+
+      // Cegah duplikasi jika permintaan persetujuan terkirim lebih dari sekali.
+      const existingRows=await supabaseRequest("warga",{
+        query:"select=id&keluarga_id=eq."+encodeURIComponent(member.keluarga_id)+
+          "&nama_lengkap=eq."+encodeURIComponent(member.nama_lengkap)+
+          "&hubungan_keluarga=eq."+encodeURIComponent(member.hubungan_keluarga)+"&limit=1"
+      });
+      let warga=Array.isArray(existingRows)?existingRows[0]:null;
+      if(!warga){
+        const inserted=await supabaseRequest("warga",{
+          method:"POST",
+          body:{
+            nama_lengkap:member.nama_lengkap,
+            no_kk:family.no_kk||null,
+            alamat:family.alamat||null,
+            rt:family.rt||null,
+            rw:family.rw||null,
+            keluarga_id:member.keluarga_id,
+            hubungan_keluarga:member.hubungan_keluarga||"Lainnya",
+            status_warga:"menunggu_verifikasi"
+          }
+        });
+        warga=Array.isArray(inserted)?inserted[0]:inserted;
+      }
+      if(!warga?.id)throw new Error("Data warga sementara gagal dibuat.");
+      await supabaseRequest("anggota_keluarga",{
+        method:"PATCH",
+        query:"id=eq."+encodeURIComponent(id),
+        body:{status_verifikasi:status,warga_id:warga.id}
+      });
+      return res.json({ok:true,message:"Anggota disetujui dan masuk Data Warga dengan status menunggu verifikasi. Data identitas yang belum tersedia dapat dilengkapi kemudian."});
+    }
+
     const updated=await supabaseRequest("anggota_keluarga",{
       method:"PATCH",
       query:"id=eq."+encodeURIComponent(id),
