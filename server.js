@@ -1916,20 +1916,24 @@ app.patch("/api/residents/:id", requireAdmin, async (req, res) => {
       });
     }
 
-    if (body.nik !== undefined && String(body.nik).trim()) {
-      const nik = String(body.nik).trim();
-      const existing = await supabaseRequest("warga", {
-        query: `select=id&nik=eq.${encodeURIComponent(nik)}&id=neq.${encodeURIComponent(req.params.id)}&limit=1`
-      });
-
-      if (Array.isArray(existing) && existing.length) {
-        return res.status(409).json({
-          ok: false,
-          message: "NIK sudah digunakan warga lain"
+    if (body.nik !== undefined) {
+      // NIK boleh belum tersedia pada anggota keluarga yang baru dicatat dari KK.
+      // Simpan sebagai NULL (bukan string kosong) agar UNIQUE(nik) tidak bentrok.
+      const nik = String(body.nik ?? "").trim();
+      if (!nik) {
+        body.nik = null;
+      } else {
+        if (!/^\\d{16}$/.test(nik)) {
+          return res.status(400).json({ ok:false, message:"NIK harus tepat 16 digit jika diisi." });
+        }
+        const existing = await supabaseRequest("warga", {
+          query: `select=id&nik=eq.${encodeURIComponent(nik)}&id=neq.${encodeURIComponent(req.params.id)}&limit=1`
         });
+        if (Array.isArray(existing) && existing.length) {
+          return res.status(409).json({ ok:false, message:"NIK sudah digunakan warga lain" });
+        }
+        body.nik = nik;
       }
-
-      body.nik = nik;
     }
 
     if (body.no_kk !== undefined) {
