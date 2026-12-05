@@ -2523,10 +2523,13 @@ function filterKeluargaAdmin(){
   const groups = {};
 
   data.forEach(w => {
-    const key = w.keluarga_id
-      ? `keluarga-${w.keluarga_id}`
-      : w.no_kk
-        ? `kk-${String(w.no_kk).trim()}`
+    // Nomor KK adalah identitas utama satu keluarga. keluarga_id hanya
+    // dipakai sebagai fallback jika Nomor KK belum tersedia.
+    const noKK = String(w.no_kk || "").replace(/\s+/g, "").trim();
+    const key = noKK
+      ? `kk-${noKK}`
+      : w.keluarga_id
+        ? `keluarga-${w.keluarga_id}`
         : `warga-${w.id}`;
 
     if(!groups[key]){
