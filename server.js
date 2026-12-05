@@ -2718,7 +2718,7 @@ app.patch("/api/identitas/anggota/:id/pekerjaan", requireAdmin, async(req,res)=>
  try{
   const id=String(req.params.id||""),pekerjaan=String(req.body?.pekerjaan||"").trim();
   const allowed=["","Belum Sekolah","Pelajar","Mahasiswa","Bekerja","Ibu Rumah Tangga","Tidak Bekerja","Lainnya"];
-  if(!/^\\d+$/.test(id)||!allowed.includes(pekerjaan))return res.status(400).json({ok:false,message:"Pilihan pekerjaan tidak valid."});
+  if(!/^\d+$/.test(id)||!allowed.includes(pekerjaan))return res.status(400).json({ok:false,message:"Pilihan pekerjaan tidak valid."});
   const rows=await supabaseRequest("anggota_keluarga",{query:"select=id,warga_id&id=eq."+encodeURIComponent(id)+"&limit=1"});
   const member=Array.isArray(rows)?rows[0]:null;if(!member)return res.status(404).json({ok:false,message:"Anggota tidak ditemukan."});
   await supabaseRequest("anggota_keluarga",{method:"PATCH",query:"id=eq."+encodeURIComponent(id),body:{pekerjaan:pekerjaan||null}});
