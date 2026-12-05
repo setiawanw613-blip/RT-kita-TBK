@@ -2244,7 +2244,7 @@ app.get("/api/identitas", requireAdmin, async (req, res) => {
     const [families, docs, members] = await Promise.all([
       supabaseRequest("keluarga", { query: "select=id,no_kk,kepala_keluarga,alamat,rt,rw,gang,status_hunian&order=created_at.desc&limit=2000" }),
       supabaseRequest("dokumen_identitas", { query: "select=id,keluarga_id,warga_id,jenis_dokumen,nama_file,mime_type,ukuran_bytes,ocr_text,ocr_data,status_verifikasi,uploaded_at&order=uploaded_at.desc&limit=5000" }),
-      supabaseRequest("anggota_keluarga", { query: "select=id,keluarga_id,nama_lengkap,hubungan_keluarga,status_verifikasi,warga_id,created_at&order=created_at.asc&limit=10000" })
+      supabaseRequest("anggota_keluarga", { query: "select=id,keluarga_id,nama_lengkap,hubungan_keluarga,pekerjaan,status_verifikasi,warga_id,created_at&order=created_at.asc&limit=10000" })
     ]);
     res.setHeader("Cache-Control", "no-store");
     res.json({
@@ -2300,7 +2300,8 @@ app.post("/api/identitas/keluarga-manual", requireAdmin, async(req,res)=>{
     if(!/^\d{16}$/.test(no_kk)||kepala_keluarga.length<2||!alamat||!members.length)
       return res.status(400).json({ok:false,message:"Nomor KK 16 digit, kepala keluarga, alamat, dan minimal satu anggota wajib diisi."});
     const allowed=["Kepala Keluarga","Istri","Suami","Anak","Orang Tua","Lainnya"];
-    const clean=members.map(m=>({nama_lengkap:String(m?.nama_lengkap||"").trim().slice(0,120),hubungan_keluarga:String(m?.hubungan_keluarga||"Lainnya").trim()})).filter(m=>m.nama_lengkap.length>=2&&allowed.includes(m.hubungan_keluarga));
+    const allowedJobs=["","Belum Sekolah","Pelajar","Mahasiswa","Bekerja","Ibu Rumah Tangga","Tidak Bekerja","Lainnya"];
+     const clean=members.map(m=>({nama_lengkap:String(m?.nama_lengkap||"").trim().slice(0,120),hubungan_keluarga:String(m?.hubungan_keluarga||"Lainnya").trim(),pekerjaan:allowedJobs.includes(String(m?.pekerjaan||""))?(String(m?.pekerjaan||"")||null):null})).filter(m=>m.nama_lengkap.length>=2&&allowed.includes(m.hubungan_keluarga));
     if(!clean.length||clean.length!==members.length)return res.status(400).json({ok:false,message:"Periksa nama dan hubungan setiap anggota keluarga."});
     const found=await supabaseRequest("keluarga",{query:"select=id,no_kk,kepala_keluarga,alamat,rt,rw&no_kk=eq."+encodeURIComponent(no_kk)+"&limit=1"});
     let family=Array.isArray(found)?found[0]:null;
@@ -2703,6 +2704,20 @@ app.patch("/api/identitas/:id/ocr", requireAdmin, async (req,res) => {
     console.error("SIMPAN OCR IDENTITAS ERROR:",error);
     res.status(500).json({ok:false,message:"Gagal menyimpan hasil OCR."});
   }
+});
+
+
+app.patch("/api/identitas/anggota/:id/pekerjaan", requireAdmin, async(req,res)=>{
+ try{
+  const id=String(req.params.id||""),pekerjaan=String(req.body?.pekerjaan||"").trim();
+  const allowed=["","Belum Sekolah","Pelajar","Mahasiswa","Bekerja","Ibu Rumah Tangga","Tidak Bekerja","Lainnya"];
+  if(!/^\\d+$/.test(id)||!allowed.includes(pekerjaan))return res.status(400).json({ok:false,message:"Pilihan pekerjaan tidak valid."});
+  const rows=await supabaseRequest("anggota_keluarga",{query:"select=id,warga_id&id=eq."+encodeURIComponent(id)+"&limit=1"});
+  const member=Array.isArray(rows)?rows[0]:null;if(!member)return res.status(404).json({ok:false,message:"Anggota tidak ditemukan."});
+  await supabaseRequest("anggota_keluarga",{method:"PATCH",query:"id=eq."+encodeURIComponent(id),body:{pekerjaan:pekerjaan||null}});
+  if(member.warga_id)await supabaseRequest("warga",{method:"PATCH",query:"id=eq."+encodeURIComponent(member.warga_id),body:{pekerjaan:pekerjaan||null}});
+  return res.json({ok:true,message:"Pekerjaan/kegiatan anggota berhasil disimpan."});
+ }catch(error){console.error("UPDATE FAMILY MEMBER JOB ERROR:",error);return res.status(500).json({ok:false,message:"Gagal menyimpan pekerjaan anggota."});}
 });
 
 app.patch("/api/identitas/anggota/:id/verify", requireAdmin, async(req,res)=>{
