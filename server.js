@@ -2303,6 +2303,7 @@ app.post("/api/identitas/keluarga-manual", requireAdmin, async(req,res)=>{
     const allowedJobs=["","Belum Sekolah","Pelajar","Mahasiswa","Bekerja","Ibu Rumah Tangga","Tidak Bekerja","Lainnya"];
      const clean=members.map(m=>({nama_lengkap:String(m?.nama_lengkap||"").trim().slice(0,120),hubungan_keluarga:String(m?.hubungan_keluarga||"Lainnya").trim(),tempat_lahir:String(m?.tempat_lahir||"").trim().slice(0,100)||null,tanggal_lahir:String(m?.tanggal_lahir||"").trim()||null,pekerjaan:allowedJobs.includes(String(m?.pekerjaan||""))?(String(m?.pekerjaan||"")||null):null})).filter(m=>m.nama_lengkap.length>=2&&allowed.includes(m.hubungan_keluarga));
     if(!clean.length||clean.length!==members.length)return res.status(400).json({ok:false,message:"Periksa nama dan hubungan setiap anggota keluarga."});
+     if(clean.some(m=>!m.tempat_lahir||!m.tanggal_lahir||!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(m.tanggal_lahir)||new Date(m.tanggal_lahir+"T00:00:00Z")>new Date()))return res.status(400).json({ok:false,message:"Tempat lahir dan tanggal lahir wajib diisi untuk setiap anggota. Periksa tanggal agar tidak di masa depan."});
     const found=await supabaseRequest("keluarga",{query:"select=id,no_kk,kepala_keluarga,alamat,rt,rw&no_kk=eq."+encodeURIComponent(no_kk)+"&limit=1"});
     let family=Array.isArray(found)?found[0]:null;
     if(family){
