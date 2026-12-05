@@ -1893,7 +1893,12 @@ function renderArsipIdentitas(){
       <b>🏠 ${esc(f.kepala_keluarga||"Keluarga")}</b>
       <div class="muted" style="font-size:11px;margin:3px 0 8px">No. KK: •••• ${esc(String(f.no_kk||"").slice(-4))} · ${esc(f.alamat||"")}</div>
       <b style="font-size:12px">Anggota keluarga (${(window._identitasMembers||[]).filter(m=>String(m.keluarga_id)===String(f.id)).length})</b>
-      <div style="font-size:11px;margin:5px 0 10px">${(window._identitasMembers||[]).filter(m=>String(m.keluarga_id)===String(f.id)).map(m=>'<div style="padding:5px 0;border-bottom:1px solid #f1f5f9">'+esc(m.nama_lengkap)+' · '+esc(m.hubungan_keluarga)+' · '+(m.status_verifikasi==='terverifikasi'?'Terverifikasi':m.status_verifikasi==='perlu_perbaikan'?'Perlu perbaikan':'Menunggu verifikasi')+'</div>').join('')||'<span class="muted">Belum ada anggota manual.</span>'}</div>
+      <div style="font-size:12px;font-weight:700;margin:7px 0 5px;color:#92400e">Status verifikasi anggota</div>
+      <div style="font-size:12px;margin:5px 0 10px">${(window._identitasMembers||[]).filter(m=>String(m.keluarga_id)===String(f.id)).map(m=>{
+        const status=m.status_verifikasi==='terverifikasi'?'Terverifikasi':m.status_verifikasi==='perlu_perbaikan'?'Perlu perbaikan':'Menunggu verifikasi';
+        const color=m.status_verifikasi==='terverifikasi'?'#dcfce7':m.status_verifikasi==='perlu_perbaikan'?'#fee2e2':'#fef3c7';
+        return '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid #f1f5f9"><span>'+esc(m.nama_lengkap)+' · '+esc(m.hubungan_keluarga)+'</span><span style="white-space:nowrap;background:'+color+';padding:4px 7px;border-radius:10px;font-size:10px;font-weight:700">'+status+'</span></div>';
+      }).join('')||'<span class="muted">Belum ada anggota manual.</span>'}</div>
       <b style="font-size:12px">Kartu Keluarga (${kk.length})</b>${kk.map(docCard).join("")||'<p class="muted" style="font-size:12px">KK belum diunggah.</p>'}
       <b style="font-size:12px;display:block;margin-top:10px">KTP Anggota (${ktp.length})</b>${ktp.map(docCard).join("")||'<p class="muted" style="font-size:12px">KTP belum diunggah.</p>'}
       <button class="btn secondary" style="width:100%;margin:8px 0 0;font-size:12px" onclick="cetakSalinanDataKeluarga(${Number(f.id)})">📄 Cetak Salinan Data Keluarga</button>
