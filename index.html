@@ -1664,12 +1664,13 @@ function filterResidents(){
       const nama=w.nama_lengkap||w.nama||"Nama belum diisi";
       const status=String(w.status_warga||"").toLowerCase();
       const aktif=status==="aktif", menunggu=status==="menunggu_verifikasi";
+      const umur=usiaWargaPadaTanggal(w.tanggal_lahir,new Date());
       const warna=aktif?"background:#dcfce7;color:#166534":menunggu?"background:#fef3c7;color:#92400e":"background:#f1f5f9;color:#475569";
       const detail=escAttr(w);
       return `<div style="display:flex;align-items:center;gap:9px;padding:9px 0;border-top:1px solid #e2e8f0">
         <div style="flex:1;min-width:0;cursor:pointer" onclick='showResidentDetail(${detail})'>
           <div style="font-size:13px;font-weight:700;color:#1e293b;overflow-wrap:anywhere">${esc(nama)}</div>
-          <div style="font-size:11px;color:#64748b;margin-top:2px">${esc(w.hubungan_keluarga||"Hubungan belum diisi")}</div>
+          <div style="font-size:11px;color:#64748b;margin-top:2px">${esc(w.hubungan_keluarga||"Hubungan belum diisi")} · Umur: ${umur===null?"Belum diketahui":umur+" tahun"}</div>
           <span style="display:inline-block;margin-top:4px;padding:3px 7px;border-radius:20px;font-size:10px;${warna}">${esc(w.status_warga||"Status belum diisi")}</span>
         </div>
         <div style="display:flex;flex-direction:column;gap:5px;flex-shrink:0">
@@ -2893,6 +2894,7 @@ function showResidentDetail(w){
       <div class="row"><b>No. KK</b><br>${esc(w.no_kk)}</div>
       <div class="row"><b>Jenis Kelamin</b><br>${esc(w.jenis_kelamin)}</div>
       <div class="row"><b>Tempat/Tanggal Lahir</b><br>${esc(w.tempat_lahir)} / ${esc(w.tanggal_lahir)}</div>
+       <div class="row"><b>Umur</b><br>${usiaWargaPadaTanggal(w.tanggal_lahir,new Date())===null?"Belum diketahui":usiaWargaPadaTanggal(w.tanggal_lahir,new Date())+" tahun"}</div>
       <div class="row"><b>Alamat</b><br>${esc(w.alamat)}</div>
       <div class="row"><b>Gang</b><br>${esc(w.gang||"Belum ditetapkan")}</div>
       <div class="row"><b>RT/RW</b><br>${esc(w.rt)} / ${esc(w.rw)}</div>
