@@ -2726,7 +2726,7 @@ app.patch("/api/identitas/anggota/:id/kelahiran", requireAdmin, async(req,res)=>
     const id=String(req.params.id||"");
     const tempat_lahir=String(req.body?.tempat_lahir||"").trim().slice(0,100);
     const tanggal_lahir=String(req.body?.tanggal_lahir||"").trim();
-    if(!/^\\d+$/.test(id)||!tempat_lahir||!/^\\d{4}-\\d{2}-\\d{2}$/.test(tanggal_lahir))
+    if(!/^\d+$/.test(id)||!tempat_lahir||!/^\d{4}-\d{2}-\d{2}$/.test(tanggal_lahir))
       return res.status(400).json({ok:false,message:"Tempat lahir dan tanggal lahir wajib diisi dengan benar."});
     const parsed=new Date(tanggal_lahir+"T00:00:00Z");
     if(Number.isNaN(parsed.getTime())||parsed.toISOString().slice(0,10)!==tanggal_lahir||parsed>new Date())
