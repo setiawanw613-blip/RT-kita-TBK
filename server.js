@@ -1673,7 +1673,7 @@ app.get("/api/residents", requireAdmin, async (req, res) => {
   try {
     const data = await supabaseRequest("warga", {
       query:
-        "select=id,foto_profil,nik,no_kk,nama_lengkap,jenis_kelamin,tempat_lahir,tanggal_lahir,alamat,rt,rw,status_perkawinan,pekerjaan,no_hp,status_hunian,status_warga,hubungan_keluarga,keluarga_id,gang,created_at&order=nama_lengkap.asc"
+        "select=id,foto_profil,nik,no_kk,nama_lengkap,jenis_kelamin,tempat_lahir,tanggal_lahir,alamat,rt,rw,status_perkawinan,pekerjaan,no_hp,status_hunian,status_warga,status_ktp,hubungan_keluarga,keluarga_id,gang,created_at&order=nama_lengkap.asc"
     });
 
     const rows = Array.isArray(data)
@@ -1898,7 +1898,8 @@ app.patch("/api/residents/:id", requireAdmin, async (req, res) => {
       "no_hp",
       "status_hunian",
       "hubungan_keluarga",
-      "gang"
+      "gang",
+      "status_ktp"
     ];
 
     const body = {};
@@ -1936,6 +1937,8 @@ app.patch("/api/residents/:id", requireAdmin, async (req, res) => {
       }
     }
 
+    if (body.status_ktp !== undefined && !["","Sudah KTP sini","Masih KTP luar","Belum punya KTP"].includes(String(body.status_ktp||""))) return res.status(400).json({ok:false,message:"Status KTP tidak valid."});
+    if (body.status_ktp === "") body.status_ktp = null;
     if (body.no_kk !== undefined) {
       body.no_kk = Array.from(String(body.no_kk || "")).filter(ch => ch >= "0" && ch <= "9").join("");
       if (body.no_kk && body.no_kk.length !== 16) {
@@ -2244,7 +2247,7 @@ app.get("/api/identitas", requireAdmin, async (req, res) => {
     const [families, docs, members] = await Promise.all([
       supabaseRequest("keluarga", { query: "select=id,no_kk,kepala_keluarga,alamat,rt,rw,gang,status_hunian&order=created_at.desc&limit=2000" }),
       supabaseRequest("dokumen_identitas", { query: "select=id,keluarga_id,warga_id,jenis_dokumen,nama_file,mime_type,ukuran_bytes,ocr_text,ocr_data,status_verifikasi,uploaded_at&order=uploaded_at.desc&limit=5000" }),
-      supabaseRequest("anggota_keluarga", { query: "select=id,keluarga_id,nama_lengkap,hubungan_keluarga,tempat_lahir,tanggal_lahir,pekerjaan,status_verifikasi,warga_id,created_at&order=created_at.asc&limit=10000" })
+      supabaseRequest("anggota_keluarga", { query: "select=id,keluarga_id,nama_lengkap,hubungan_keluarga,tempat_lahir,tanggal_lahir,pekerjaan,status_ktp,status_verifikasi,warga_id,created_at&order=created_at.asc&limit=10000" })
     ]);
     res.setHeader("Cache-Control", "no-store");
     res.json({
@@ -2301,7 +2304,8 @@ app.post("/api/identitas/keluarga-manual", requireAdmin, async(req,res)=>{
       return res.status(400).json({ok:false,message:"Nomor KK 16 digit, kepala keluarga, alamat, dan minimal satu anggota wajib diisi."});
     const allowed=["Kepala Keluarga","Istri","Suami","Anak","Orang Tua","Lainnya"];
     const allowedJobs=["","Belum Sekolah","Pelajar","Mahasiswa","Bekerja","Ibu Rumah Tangga","Tidak Bekerja","Lainnya"];
-     const clean=members.map(m=>({nama_lengkap:String(m?.nama_lengkap||"").trim().slice(0,120),hubungan_keluarga:String(m?.hubungan_keluarga||"Lainnya").trim(),tempat_lahir:String(m?.tempat_lahir||"").trim().slice(0,100)||null,tanggal_lahir:String(m?.tanggal_lahir||"").trim()||null,pekerjaan:allowedJobs.includes(String(m?.pekerjaan||""))?(String(m?.pekerjaan||"")||null):null})).filter(m=>m.nama_lengkap.length>=2&&allowed.includes(m.hubungan_keluarga));
+    const allowedKtp=["","Sudah KTP sini","Masih KTP luar","Belum punya KTP"];
+    const clean=members.map(m=>({nama_lengkap:String(m?.nama_lengkap||"").trim().slice(0,120),hubungan_keluarga:String(m?.hubungan_keluarga||"Lainnya").trim(),tempat_lahir:String(m?.tempat_lahir||"").trim().slice(0,100)||null,tanggal_lahir:String(m?.tanggal_lahir||"").trim()||null,status_ktp:allowedKtp.includes(String(m?.status_ktp||""))?(String(m?.status_ktp||"")||null):null,pekerjaan:allowedJobs.includes(String(m?.pekerjaan||""))?(String(m?.pekerjaan||"")||null):null})).filter(m=>m.nama_lengkap.length>=2&&allowed.includes(m.hubungan_keluarga));
     if(!clean.length||clean.length!==members.length)return res.status(400).json({ok:false,message:"Periksa nama dan hubungan setiap anggota keluarga."});
      if(clean.some(m=>{const d=new Date(m.tanggal_lahir+"T00:00:00Z");return !m.tempat_lahir||!m.tanggal_lahir||!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(m.tanggal_lahir)||Number.isNaN(d.getTime())||d.toISOString().slice(0,10)!==m.tanggal_lahir||d>new Date();}))return res.status(400).json({ok:false,message:"Tempat lahir dan tanggal lahir wajib diisi untuk setiap anggota. Periksa tanggal agar valid dan tidak di masa depan."});
     const found=await supabaseRequest("keluarga",{query:"select=id,no_kk,kepala_keluarga,alamat,rt,rw&no_kk=eq."+encodeURIComponent(no_kk)+"&limit=1"});
@@ -2722,6 +2726,8 @@ app.patch("/api/identitas/anggota/:id/pekerjaan", requireAdmin, async(req,res)=>
   return res.json({ok:true,message:"Pekerjaan/kegiatan anggota berhasil disimpan."});
  }catch(error){console.error("UPDATE FAMILY MEMBER JOB ERROR:",error);return res.status(500).json({ok:false,message:"Gagal menyimpan pekerjaan anggota."});}
 });
+
+app.patch("/api/identitas/anggota/:id/status-ktp", requireAdmin, async(req,res)=>{try{const id=String(req.params.id||""),status_ktp=String(req.body?.status_ktp||"").trim();if(!/^\\d+$/.test(id)||!["","Sudah KTP sini","Masih KTP luar","Belum punya KTP"].includes(status_ktp))return res.status(400).json({ok:false,message:"Status KTP tidak valid."});const rows=await supabaseRequest("anggota_keluarga",{query:"select=id,warga_id&id=eq."+encodeURIComponent(id)+"&limit=1"});const m=Array.isArray(rows)?rows[0]:null;if(!m)return res.status(404).json({ok:false,message:"Anggota keluarga tidak ditemukan."});await supabaseRequest("anggota_keluarga",{method:"PATCH",query:"id=eq."+encodeURIComponent(id),body:{status_ktp:status_ktp||null}});if(m.warga_id)await supabaseRequest("warga",{method:"PATCH",query:"id=eq."+encodeURIComponent(m.warga_id),body:{status_ktp:status_ktp||null}});return res.json({ok:true,message:"Status KTP anggota berhasil disimpan."});}catch(e){console.error("UPDATE KTP STATUS ERROR",e);return res.status(500).json({ok:false,message:"Gagal menyimpan status KTP."});}});
 
 app.patch("/api/identitas/anggota/:id/kelahiran", requireAdmin, async(req,res)=>{
   try{
