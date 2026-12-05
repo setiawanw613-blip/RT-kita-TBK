@@ -1737,6 +1737,8 @@ async function arsipIdentitasAdmin(){
           <select class="manual-member-relation" style="width:100%;box-sizing:border-box">
             <option value="Kepala Keluarga">Kepala Keluarga</option><option value="Istri">Istri</option><option value="Suami">Suami</option><option value="Anak">Anak</option><option value="Orang Tua">Orang Tua</option><option value="Lainnya">Lainnya</option>
           </select>
+          <label style="display:block;margin-top:6px">Pekerjaan / Kegiatan</label>
+          <select class="manual-member-pekerjaan" style="width:100%;box-sizing:border-box"><option value="">Belum diisi</option><option value="Belum Sekolah">Belum Sekolah</option><option value="Pelajar">Pelajar</option><option value="Mahasiswa">Mahasiswa</option><option value="Bekerja">Bekerja</option><option value="Ibu Rumah Tangga">Ibu Rumah Tangga</option><option value="Tidak Bekerja">Tidak Bekerja</option><option value="Lainnya">Lainnya</option></select>
           <button type="button" class="btn secondary" style="margin-top:6px;padding:5px 9px" onclick="hapusBarisAnggotaManual(this)">Hapus anggota</button>
         </div>
       </div>
@@ -1799,7 +1801,7 @@ function tambahBarisAnggotaManual(){
   const box=document.getElementById("manualKkMembers");if(!box)return;
   const row=document.createElement("div");row.className="manual-kk-member";
   row.style.cssText="border-top:1px solid #e2e8f0;padding-top:10px;margin-top:8px";
-  row.innerHTML='<label>Nama anggota</label><input class="manual-member-name" placeholder="Nama lengkap" style="width:100%;box-sizing:border-box"><label style="display:block;margin-top:6px">Hubungan keluarga</label><select class="manual-member-relation" style="width:100%;box-sizing:border-box"><option value="Anak">Anak</option><option value="Istri">Istri</option><option value="Suami">Suami</option><option value="Orang Tua">Orang Tua</option><option value="Kepala Keluarga">Kepala Keluarga</option><option value="Lainnya">Lainnya</option></select><button type="button" class="btn secondary" style="margin-top:6px;padding:5px 9px" onclick="hapusBarisAnggotaManual(this)">Hapus anggota</button>';
+  row.innerHTML='<label>Nama anggota</label><input class="manual-member-name" placeholder="Nama lengkap" style="width:100%;box-sizing:border-box"><label style="display:block;margin-top:6px">Hubungan keluarga</label><select class="manual-member-relation" style="width:100%;box-sizing:border-box"><option value="Anak">Anak</option><option value="Istri">Istri</option><option value="Suami">Suami</option><option value="Orang Tua">Orang Tua</option><option value="Kepala Keluarga">Kepala Keluarga</option><option value="Lainnya">Lainnya</option></select><label style="display:block;margin-top:6px">Pekerjaan / Kegiatan</label><select class="manual-member-pekerjaan" style="width:100%;box-sizing:border-box"><option value="">Belum diisi</option><option value="Belum Sekolah">Belum Sekolah</option><option value="Pelajar">Pelajar</option><option value="Mahasiswa">Mahasiswa</option><option value="Bekerja">Bekerja</option><option value="Ibu Rumah Tangga">Ibu Rumah Tangga</option><option value="Tidak Bekerja">Tidak Bekerja</option><option value="Lainnya">Lainnya</option></select><button type="button" class="btn secondary" style="margin-top:6px;padding:5px 9px" onclick="hapusBarisAnggotaManual(this)">Hapus anggota</button>';
   box.appendChild(row);perbaruiHitungAnggotaManual();
 }
 function hapusBarisAnggotaManual(button){
@@ -1819,7 +1821,8 @@ async function simpanDataKkManual(){
   const status_hunian=String(document.getElementById("manualKkStatusHunian")?.value||"Warga Tetap").trim();
   const anggota=[...document.querySelectorAll("#manualKkMembers .manual-kk-member")].map(row=>({
     nama_lengkap:row.querySelector(".manual-member-name")?.value.trim()||"",
-    hubungan_keluarga:row.querySelector(".manual-member-relation")?.value||"Lainnya"
+    hubungan_keluarga:row.querySelector(".manual-member-relation")?.value||"Lainnya",
+    pekerjaan:row.querySelector(".manual-member-pekerjaan")?.value||""
   })).filter(m=>m.nama_lengkap);
   const msg=document.getElementById("manualKkMessage");
   if(!/^\d{16}$/.test(no_kk)){if(msg)msg.textContent="Nomor KK harus tepat 16 digit.";return;}
@@ -1899,12 +1902,12 @@ function renderArsipIdentitas(){
         <div><label style="font-size:11px;margin:0 0 4px">Status Hunian</label><select id="arsipHunian_${Number(f.id)}" style="padding:8px;font-size:12px">${["Warga Tetap","Warga Kontrak","Menumpang","Kos","Lainnya"].map(v=>'<option value="'+esc(v)+'" '+(String(f.status_hunian||"Warga Tetap")===v?"selected":"")+'>'+esc(v==="Warga Kontrak"?"Kontrak / Ngontrak":v)+'</option>').join("")}</select></div>
       </div>
       <button class="btn secondary" style="width:100%;margin:0 0 9px;font-size:12px" onclick="simpanDataAdministrasiArsip(${Number(f.id)})">💾 Simpan Gang & Status Hunian</button>
-      <b style="font-size:12px">Anggota keluarga (${(window._identitasMembers||[]).filter(m=>String(m.keluarga_id)===String(f.id)).length})</b>
+      <div style="margin:8px 0;padding:9px;border:1px dashed #94a3b8;border-radius:9px"><b style="font-size:12px;display:block;margin-bottom:6px">📷 Foto Kartu Keluarga</b><input id="arsipFotoKK_${Number(f.id)}" type="file" accept="image/jpeg,image/png,image/webp,application/pdf" style="display:none" onchange="unggahFotoKKArsip(${Number(f.id)},this)"><button type="button" class="btn secondary" style="width:100%;font-size:12px;margin:0" onclick="document.getElementById('arsipFotoKK_${Number(f.id)}').click()">＋ Unggah / Ganti Foto KK</button><div class="muted" style="font-size:10px;margin-top:4px">Simpan foto/PDF KK di arsip ini, lalu gunakan Lihat / Cetak pada dokumen KK.</div></div><b style="font-size:12px">Anggota keluarga (${(window._identitasMembers||[]).filter(m=>String(m.keluarga_id)===String(f.id)).length})</b>
       <div style="font-size:12px;font-weight:700;margin:7px 0 5px;color:#92400e">Status verifikasi anggota</div>
       <div style="font-size:12px;margin:5px 0 10px">${(window._identitasMembers||[]).filter(m=>String(m.keluarga_id)===String(f.id)).map(m=>{
         const status=m.status_verifikasi==='terverifikasi'?'Terverifikasi':m.status_verifikasi==='perlu_perbaikan'?'Perlu perbaikan':'Menunggu verifikasi';
         const color=m.status_verifikasi==='terverifikasi'?'#dcfce7':m.status_verifikasi==='perlu_perbaikan'?'#fee2e2':'#fef3c7';
-        return '<div style="padding:9px 0;border-bottom:1px solid #f1f5f9"><div style="display:flex;align-items:center;justify-content:space-between;gap:8px"><span style="font-weight:650">'+esc(m.nama_lengkap)+' · '+esc(m.hubungan_keluarga)+'</span><span style="white-space:nowrap;background:'+color+';padding:4px 7px;border-radius:10px;font-size:10px;font-weight:700">'+status+'</span></div>'+(m.status_verifikasi==='terverifikasi'?'<div style="font-size:11px;color:#166534;margin-top:6px">✓ Sudah disetujui</div>':'<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:7px"><button class="btn" style="margin:0;padding:6px 9px;font-size:11px" onclick="verifikasiAnggotaKeluarga('+Number(m.id)+',\'terverifikasi\')">✓ Setujui anggota</button><button class="btn secondary" style="margin:0;padding:6px 9px;font-size:11px" onclick="verifikasiAnggotaKeluarga('+Number(m.id)+',\'perlu_perbaikan\')">Perlu perbaikan</button></div>')+'</div>';
+        return '<div style="padding:9px 0;border-bottom:1px solid #f1f5f9"><div style="display:flex;align-items:center;justify-content:space-between;gap:8px"><span style="font-weight:650">'+esc(m.nama_lengkap)+' · '+esc(m.hubungan_keluarga)+'</span><span style="white-space:nowrap;background:'+color+';padding:4px 7px;border-radius:10px;font-size:10px;font-weight:700">'+status+'</span></div><label style="display:block;font-size:11px;margin-top:7px">Pekerjaan / Kegiatan</label><select id="arsipPekerjaan_'+Number(m.id)+'" style="width:100%;padding:7px;font-size:12px">'+['','Belum Sekolah','Pelajar','Mahasiswa','Bekerja','Ibu Rumah Tangga','Tidak Bekerja','Lainnya'].map(v=>'<option value="'+esc(v)+'" '+(String(m.pekerjaan||'')===v?'selected':'')+'>'+esc(v||'Belum diisi')+'</option>').join('')+'</select><button class="btn secondary" style="margin:6px 0 0;padding:6px 9px;font-size:11px;width:100%" onclick="simpanPekerjaanAnggota('+Number(m.id)+')">Simpan Pekerjaan</button>'+(m.status_verifikasi==='terverifikasi'?'<div style="font-size:11px;color:#166534;margin-top:6px">✓ Sudah disetujui</div>':'<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:7px"><button class="btn" style="margin:0;padding:6px 9px;font-size:11px" onclick="verifikasiAnggotaKeluarga('+Number(m.id)+',\'terverifikasi\')">✓ Setujui anggota</button><button class="btn secondary" style="margin:0;padding:6px 9px;font-size:11px" onclick="verifikasiAnggotaKeluarga('+Number(m.id)+',\'perlu_perbaikan\')">Perlu perbaikan</button></div>')+'</div>';
       }).join('')||'<span class="muted">Belum ada anggota manual.</span>'}</div>
       <b style="font-size:12px">Kartu Keluarga (${kk.length})</b>${kk.map(docCard).join("")||'<p class="muted" style="font-size:12px">KK belum diunggah.</p>'}
       <b style="font-size:12px;display:block;margin-top:10px">KTP Anggota (${ktp.length})</b>${ktp.map(docCard).join("")||'<p class="muted" style="font-size:12px">KTP belum diunggah.</p>'}
@@ -1922,6 +1925,16 @@ async function simpanDataAdministrasiArsip(id){
     const result=await api("/api/identitas/keluarga/"+Number(id),{method:"PATCH",body:JSON.stringify({gang,status_hunian})});
     alert(result.message||"Data administrasi keluarga berhasil diperbarui.");await muatArsipIdentitas();
   }catch(error){alert(error.message||"Data administrasi keluarga gagal diperbarui.");}
+}
+async function unggahFotoKKArsip(id,input){
+ const file=input?.files?.[0];if(!file)return;
+ try{if(file.size>8*1024*1024)throw new Error("Foto/PDF KK maksimal 8 MB.");const form=new FormData();form.append("keluarga_id",String(id));form.append("jenis_dokumen","KK");form.append("file",file,file.name||"foto-kk.jpg");const r=await api("/api/identitas/upload",{method:"POST",body:form});alert(r.duplicate?"Dokumen KK sudah tersimpan.":"Foto/PDF KK berhasil disimpan.");await muatArsipIdentitas();}
+ catch(e){alert(e.message||"Upload foto KK gagal.");}finally{if(input)input.value="";}
+}
+async function simpanPekerjaanAnggota(id){
+ const pekerjaan=String(document.getElementById("arsipPekerjaan_"+id)?.value||"").trim();
+ try{const r=await api("/api/identitas/anggota/"+Number(id)+"/pekerjaan",{method:"PATCH",body:JSON.stringify({pekerjaan})});alert(r.message||"Pekerjaan disimpan.");await muatArsipIdentitas();}
+ catch(e){alert(e.message||"Gagal menyimpan pekerjaan.");}
 }
 async function verifikasiAnggotaKeluarga(id,status){
   if(!Number.isInteger(Number(id))||!["terverifikasi","perlu_perbaikan"].includes(status))return;
