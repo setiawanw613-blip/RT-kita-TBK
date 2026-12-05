@@ -2344,7 +2344,6 @@ async function uploadArsipIdentitas(){
   const kk=window._identitasKkFile||document.getElementById("identitasKK")?.files?.[0];
   const ktps=Array.from(window._identitasKtpCameraFiles||[]);
   if(!kk){alert("Pilih foto Kartu Keluarga terlebih dahulu.");return;}
-  if(!ktps.length){alert("Pilih juga minimal satu foto KTP. Tambahkan foto KTP anggota keluarga satu per satu.");return;}
   if(kk.size>8*1024*1024||ktps.some(f=>f.size>8*1024*1024)){alert("Setiap foto maksimal 8 MB.");return;}
   if(ktps.length>20){alert("Maksimal 20 foto KTP.");return;}
   const btn=document.getElementById("btnUploadIdentitas");
@@ -2424,9 +2423,6 @@ async function uploadArsipIdentitas(){
     if(!uploadedDocs.some(item=>item.kind==="KK")){
       throw new Error("Foto KK gagal disimpan. "+uploadFailures.join(" | "));
     }
-    if(!uploadedDocs.some(item=>item.kind==="KTP")){
-      throw new Error("Foto KK sudah tersimpan, tetapi seluruh foto KTP gagal. Silakan unggah KTP lagi. "+uploadFailures.join(" | "));
-    }
 
     // Simpan teks OCR jika ada; dokumen asli sudah tersimpan lebih dahulu.
     for(const item of uploadedDocs){
@@ -2436,7 +2432,7 @@ async function uploadArsipIdentitas(){
     }
 
     let kkMemberResult={created:0,duplicates:0,skipped:0};
-    let memberMessage="OCR belum berhasil membaca daftar anggota dengan yakin. Foto KK dan KTP tetap tersimpan; data anggota menunggu pemeriksaan.";
+    let memberMessage="OCR belum berhasil membaca daftar anggota dengan yakin. Foto KK tersimpan; data anggota menunggu pemeriksaan.";
     if(kkMembers.length){
       const preview=kkMembers.map((m,index)=>(index+1)+". "+m.nama_lengkap+" — "+m.hubungan_keluarga+" — NIK "+m.nik.slice(0,4)+"••••••••"+m.nik.slice(-4)).join("\n");
       const approved=confirm(
@@ -2496,10 +2492,10 @@ async function uploadArsipIdentitas(){
     const kkStatus=document.getElementById("identitasKKStatus");
     const ktpStatus=document.getElementById("identitasKTPStatus");
     if(kkStatus)kkStatus.textContent="✓ Foto KK tersimpan.";
-    if(ktpStatus)ktpStatus.textContent="✓ "+uploadedDocs.filter(item=>item.kind==="KTP").length+" foto KTP tersimpan.";
+    if(ktpStatus)ktpStatus.textContent=uploadedDocs.some(item=>item.kind==="KTP")?"✓ "+uploadedDocs.filter(item=>item.kind==="KTP").length+" foto KTP tersimpan.":"Foto KTP belum ditambahkan (opsional).";
     await muatArsipIdentitas();
     progress.textContent="Arsip selesai. "+memberMessage+" KTP cocok otomatis: "+ktpMatched+"; perlu pemeriksaan: "+ktpNeedsReview+"."+(uploadFailures.length?" Sebagian upload gagal: "+uploadFailures.join(" | "):"");
-    alert("Arsip dokumen selesai. KK tersimpan dan "+uploadedDocs.filter(item=>item.kind==="KTP").length+" foto KTP tersimpan.\n"+memberMessage+"\nKTP cocok otomatis: "+ktpMatched+"; perlu pemeriksaan: "+ktpNeedsReview+"."+(uploadFailures.length?"\nCatatan upload: "+uploadFailures.join(" | "):""));
+    alert("Arsip dokumen selesai. Foto KK tersimpan"+(uploadedDocs.some(item=>item.kind==="KTP")?" dan "+uploadedDocs.filter(item=>item.kind==="KTP").length+" foto KTP tersimpan.":". Foto KTP belum ditambahkan (opsional).")+"\n"+memberMessage+"\nKTP cocok otomatis: "+ktpMatched+"; perlu pemeriksaan: "+ktpNeedsReview+"."+(uploadFailures.length?"\nCatatan upload: "+uploadFailures.join(" | "):""));
   }catch(error){
     console.error("PENDATAAN KK ERROR:",error);
     progress.textContent=error.message||"Pendataan belum selesai.";
