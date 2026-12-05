@@ -2382,7 +2382,7 @@ app.post("/api/identitas/keluarga/:id/anggota-kk", requireAdmin, async(req,res)=
     const familyId=String(req.params.id||"");
     const members=Array.isArray(req.body?.anggota)?req.body.anggota.slice(0,20):[];
     if(!/^\d+$/.test(familyId)||!members.length)return res.status(400).json({ok:false,message:"Daftar anggota KK kosong atau tidak valid."});
-    const families=await supabaseRequest("keluarga",{query:"select=id,no_kk,alamat,rt,rw&id=eq."+encodeURIComponent(familyId)+"&limit=1"});
+    const families=await supabaseRequest("keluarga",{query:"select=id,no_kk,alamat,rt,rw,gang,status_hunian&id=eq."+encodeURIComponent(familyId)+"&limit=1"});
     const family=Array.isArray(families)?families[0]:null;
     if(!family)return res.status(404).json({ok:false,message:"Data keluarga tidak ditemukan."});
     let created=0,duplicates=0,skipped=0;
@@ -2398,6 +2398,7 @@ app.post("/api/identitas/keluarga/:id/anggota-kk", requireAdmin, async(req,res)=
       await supabaseRequest("warga",{method:"POST",body:{
         nik,nama_lengkap:nama,no_kk:family.no_kk,jenis_kelamin:jk||null,
         alamat:family.alamat||"",rt:family.rt||"004",rw:family.rw||"01",
+        gang:family.gang||null,status_hunian:family.status_hunian||"Warga Tetap",
         hubungan_keluarga:hubungan,keluarga_id:Number(familyId),status_warga:"menunggu_verifikasi"
       }});
       created++;
@@ -2427,7 +2428,7 @@ app.post("/api/identitas/:id/anggota-otomatis", requireAdmin, async(req,res)=>{
     const docs=await supabaseRequest("dokumen_identitas",{query:"select=id,keluarga_id,jenis_dokumen,warga_id&id=eq."+encodeURIComponent(docId)+"&limit=1"});
     const doc=Array.isArray(docs)?docs[0]:null;
     if(!doc||doc.jenis_dokumen!=="KTP")return res.status(404).json({ok:false,message:"Arsip KTP tidak ditemukan."});
-    const familyRows=await supabaseRequest("keluarga",{query:"select=id,no_kk,kepala_keluarga,alamat,rt,rw&id=eq."+encodeURIComponent(String(doc.keluarga_id))+"&limit=1"});
+    const familyRows=await supabaseRequest("keluarga",{query:"select=id,no_kk,kepala_keluarga,alamat,rt,rw,gang,status_hunian&id=eq."+encodeURIComponent(String(doc.keluarga_id))+"&limit=1"});
     const family=Array.isArray(familyRows)?familyRows[0]:null;
     if(!family)return res.status(404).json({ok:false,message:"Data keluarga hasil pembacaan KK tidak ditemukan."});
     const existing=await supabaseRequest("warga",{query:"select=id,keluarga_id,nama_lengkap,nik&nik=eq."+encodeURIComponent(nik)+"&limit=1"});
@@ -2445,6 +2446,7 @@ app.post("/api/identitas/:id/anggota-otomatis", requireAdmin, async(req,res)=>{
         nama_lengkap:nama,nik,no_kk:family.no_kk,jenis_kelamin:jenisKelamin||null,
         tempat_lahir:tempatLahir||null,tanggal_lahir:tanggalLahir||null,
         alamat:family.alamat||"",rt:family.rt||"004",rw:family.rw||"01",
+        gang:family.gang||null,status_hunian:family.status_hunian||"Warga Tetap",
         hubungan_keluarga:relasiAman,keluarga_id:doc.keluarga_id,
         status_warga:"menunggu_verifikasi"
       }});
