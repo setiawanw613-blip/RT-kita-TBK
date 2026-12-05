@@ -2757,7 +2757,7 @@ app.patch("/api/identitas/anggota/:id/verify", requireAdmin, async(req,res)=>{
       return res.status(400).json({ok:false,message:"Status verifikasi anggota tidak valid."});
 
     const memberRows=await supabaseRequest("anggota_keluarga",{
-      query:"select=id,keluarga_id,nama_lengkap,hubungan_keluarga,tempat_lahir,tanggal_lahir,status_verifikasi,warga_id&id=eq."+encodeURIComponent(id)+"&limit=1"
+      query:"select=id,keluarga_id,nama_lengkap,hubungan_keluarga,tempat_lahir,tanggal_lahir,status_ktp,status_verifikasi,warga_id&id=eq."+encodeURIComponent(id)+"&limit=1"
     });
     const member=Array.isArray(memberRows)?memberRows[0]:null;
     if(!member)return res.status(404).json({ok:false,message:"Anggota keluarga tidak ditemukan."});
@@ -2792,6 +2792,7 @@ app.patch("/api/identitas/anggota/:id/verify", requireAdmin, async(req,res)=>{
             keluarga_id:member.keluarga_id,
             hubungan_keluarga:member.hubungan_keluarga||"Lainnya",
             tempat_lahir:member.tempat_lahir||null,tanggal_lahir:member.tanggal_lahir||null,
+            status_ktp:member.status_ktp||null,
             status_warga:"menunggu_verifikasi"
           }
         });
