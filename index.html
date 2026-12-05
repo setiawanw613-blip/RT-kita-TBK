@@ -1600,106 +1600,97 @@ function renderResidentDemographicStats(rows){
 }
 
 function filterResidents(){
-  const data = Array.isArray(window._residentRows)
-    ? window._residentRows
-    : [];
-
+  const data = Array.isArray(window._residentRows) ? window._residentRows : [];
   const input = document.getElementById("residentSearch");
   const box = document.getElementById("residentList");
   const count = document.getElementById("residentCount");
-  const gangFilter=document.getElementById("residentGangFilter");
-
+  const gangFilter = document.getElementById("residentGangFilter");
   if(!box) return;
 
   const q = input ? input.value.trim().toLowerCase() : "";
-  const selectedGang=gangFilter?gangFilter.value:"";
-  const gangs=[...new Set(data.map(w=>String(w.gang||"").trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"id"));
+  const selectedGang = gangFilter ? gangFilter.value : "";
+  const gangs = [...new Set(data.map(w=>String(w.gang||"").trim()).filter(Boolean))]
+    .sort((a,b)=>a.localeCompare(b,"id"));
   if(gangFilter){
     const current=gangFilter.value;
     gangFilter.innerHTML='<option value="">Semua Gang</option>'+gangs.map(g=>'<option value="'+esc(g)+'">'+esc(g)+'</option>').join("");
     gangFilter.value=gangs.includes(current)?current:"";
   }
-  renderResidentDemographicStats(data.filter(w=>!selectedGang||String(w.gang||"").trim()===selectedGang));
 
-  const filtered = data.filter(w => (!selectedGang||String(w.gang||"").trim()===selectedGang) && [
-    w.nama_lengkap, w.nama, w.nik, w.no_kk,
-    w.no_hp, w.alamat, w.gang, w.status_warga, w.hubungan_keluarga
-  ].some(v => String(v || "").toLowerCase().includes(q)));
+  const byGang = data.filter(w=>!selectedGang||String(w.gang||"").trim()===selectedGang);
+  renderResidentDemographicStats(byGang);
 
-  if(count){
-    count.textContent = `Menampilkan ${filtered.length} dari ${data.length} warga`;
+  const matches = byGang.filter(w=>[
+    w.nama_lengkap,w.nama,w.nik,w.no_kk,w.no_hp,w.alamat,w.gang,w.status_warga,w.hubungan_keluarga
+  ].some(v=>String(v||"").toLowerCase().includes(q)));
+
+  // Satu nomor KK = satu kartu keluarga. Jika nomor KK belum ada,
+  // gunakan keluarga_id; jika keduanya kosong, tampilkan sendiri.
+  const groups = new Map();
+  for(const w of byGang){
+    const kk=String(w.no_kk||"").trim();
+    const familyId=String(w.keluarga_id||"").trim();
+    const key=kk ? "kk:"+kk : (familyId ? "family:"+familyId : "person:"+w.id);
+    if(!groups.has(key)) groups.set(key,{key,kk,members:[]});
+    groups.get(key).members.push(w);
   }
+  const visibleKeys = new Set(matches.map(w=>{
+    const kk=String(w.no_kk||"").trim(), familyId=String(w.keluarga_id||"").trim();
+    return kk ? "kk:"+kk : (familyId ? "family:"+familyId : "person:"+w.id);
+  }));
+  const visibleGroups=[...groups.values()].filter(g=>visibleKeys.has(g.key));
+  const peopleShown=visibleGroups.reduce((n,g)=>n+g.members.length,0);
+  if(count) count.textContent=`Menampilkan ${visibleGroups.length} keluarga / ${peopleShown} orang dari ${groups.size} keluarga / ${byGang.length} orang`;
 
-  if(!filtered.length){
-    box.innerHTML = "<p class='muted' style='text-align:center;padding:16px'>Warga tidak ditemukan.</p>";
+  if(!visibleGroups.length){
+    box.innerHTML="<p class='muted' style='text-align:center;padding:16px'>Warga atau keluarga tidak ditemukan.</p>";
     return;
   }
 
-  box.innerHTML = filtered.map(w => {
-    const nama = w.nama_lengkap || w.nama || "Nama belum diisi";
-    const status = String(w.status_warga || "").toLowerCase();
-    const aktif = status === "aktif";
-    const menunggu = status === "menunggu_verifikasi";
-
-    const warnaStatus = aktif
-      ? "background:#dcfce7;color:#166534"
-      : menunggu
-        ? "background:#fef3c7;color:#92400e"
-        : "background:#f1f5f9;color:#475569";
-
-    return `
-      <div style="
-        display:flex;align-items:center;gap:11px;
-        padding:11px;margin-bottom:8px;
-        border:1px solid #dbe5f2;border-radius:12px;
-        background:#fff;box-shadow:0 1px 4px rgba(15,23,42,.04)
-      ">
-        <div
-          style="flex-shrink:0;cursor:pointer"
-          onclick='showResidentDetail(${JSON.stringify(w).replace(/'/g,"&#39;")})'>
-          ${
-            w.foto_url
-              ? `<img src="${esc(w.foto_url)}" alt="Foto ${esc(nama)}"
-                  style="width:58px;height:58px;border-radius:50%;object-fit:cover;border:1px solid #dbeafe">`
-              : `<div style="width:58px;height:58px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:#eaf2ff;font-size:25px">👤</div>`
-          }
+  const escAttr = value => JSON.stringify(value).replace(/'/g,"&#39;");
+  const roleRank = w => {
+    const r=String(w.hubungan_keluarga||"").toLowerCase();
+    if(r.includes("kepala")) return 0;
+    if(r.includes("suami")||r.includes("istri")||r.includes("isteri")||r.includes("pasangan")) return 1;
+    if(r.includes("anak")) return 2;
+    return 3;
+  };
+  box.innerHTML=visibleGroups.map((g,index)=>{
+    const members=[...g.members].sort((a,b)=>roleRank(a)-roleRank(b)||String(a.nama_lengkap||"").localeCompare(String(b.nama_lengkap||""),"id"));
+    const familyTitle=members.find(w=>roleRank(w)===0)?.nama_lengkap||members.find(w=>!w.hubungan_keluarga)?.nama_lengkap||"Keluarga";
+    const activeCount=members.filter(w=>String(w.status_warga||"").toLowerCase()==="aktif").length;
+    const pendingCount=members.filter(w=>String(w.status_warga||"").toLowerCase()==="menunggu_verifikasi").length;
+    const memberHtml=members.map(w=>{
+      const nama=w.nama_lengkap||w.nama||"Nama belum diisi";
+      const status=String(w.status_warga||"").toLowerCase();
+      const aktif=status==="aktif", menunggu=status==="menunggu_verifikasi";
+      const warna=aktif?"background:#dcfce7;color:#166534":menunggu?"background:#fef3c7;color:#92400e":"background:#f1f5f9;color:#475569";
+      const detail=escAttr(w);
+      return `<div style="display:flex;align-items:center;gap:9px;padding:9px 0;border-top:1px solid #e2e8f0">
+        <div style="flex:1;min-width:0;cursor:pointer" onclick='showResidentDetail(${detail})'>
+          <div style="font-size:13px;font-weight:700;color:#1e293b;overflow-wrap:anywhere">${esc(nama)}</div>
+          <div style="font-size:11px;color:#64748b;margin-top:2px">${esc(w.hubungan_keluarga||"Hubungan belum diisi")}</div>
+          <span style="display:inline-block;margin-top:4px;padding:3px 7px;border-radius:20px;font-size:10px;${warna}">${esc(w.status_warga||"Status belum diisi")}</span>
         </div>
-
-        <div style="flex:1;min-width:0">
-          <div
-            style="font-size:14px;font-weight:700;color:#1e293b;overflow-wrap:anywhere;cursor:pointer"
-            onclick='showResidentDetail(${JSON.stringify(w).replace(/'/g,"&#39;")})'>
-            ${esc(nama)}
-          </div>
-          <div style="font-size:12px;color:#64748b;margin-top:3px">
-            ${esc(w.hubungan_keluarga || "Hubungan belum diisi")}
-          </div>
-          <div style="font-size:11px;color:#64748b;margin-top:3px">
-            No. KK: ${esc(w.no_kk || "Belum diisi")}
-          </div>
-          <span style="display:inline-block;margin-top:5px;padding:3px 8px;border-radius:20px;font-size:10px;${warnaStatus}">
-            ${esc(w.status_warga || "Status belum diisi")}
-          </span>
-        </div>
-
         <div style="display:flex;flex-direction:column;gap:5px;flex-shrink:0">
-          <button class="btn secondary"
-            style="margin:0;padding:6px 8px;font-size:11px"
-            onclick='showResidentDetail(${JSON.stringify(w).replace(/'/g,"&#39;")})'>
-            Detail
-          </button>
-          ${
-            menunggu
-              ? `<button class="btn" style="margin:0;padding:6px 8px;font-size:11px"
-                   onclick="verifyResident(${Number(w.id)})">Verifikasi</button>`
-              : aktif
-                ? `<button class="btn secondary" style="margin:0;padding:6px 8px;font-size:11px"
-                     onclick="deactivateResident(${Number(w.id)})">Nonaktifkan</button>`
-                : ""
-          }
+          <button class="btn secondary" style="margin:0;padding:6px 8px;font-size:11px" onclick='showResidentDetail(${detail})'>Detail</button>
+          ${menunggu?`<button class="btn" style="margin:0;padding:6px 8px;font-size:11px" onclick="verifyResident(${Number(w.id)})">Verifikasi</button>`:aktif?`<button class="btn secondary" style="margin:0;padding:6px 8px;font-size:11px" onclick="deactivateResident(${Number(w.id)})">Nonaktifkan</button>`:""}
+        </div>
+      </div>`;
+    }).join("");
+    return `<section style="border:1px solid #cbd5e1;border-radius:13px;padding:12px;margin-bottom:12px;background:#fff">
+      <div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start">
+        <div style="min-width:0">
+          <div style="font-size:14px;font-weight:800;color:#0f172a">${esc(familyTitle)}</div>
+          <div style="font-size:11px;color:#64748b;margin-top:3px">No. KK: ${esc(g.kk||"Belum tercatat")}</div>
+          <div style="font-size:11px;color:#64748b">${members.length} anggota keluarga</div>
+        </div>
+        <div style="text-align:right;font-size:10px;color:#64748b;white-space:nowrap">
+          ${activeCount} aktif<br>${pendingCount} menunggu
         </div>
       </div>
-    `;
+      ${memberHtml}
+    </section>`;
   }).join("");
 }
 
