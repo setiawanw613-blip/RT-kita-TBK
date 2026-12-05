@@ -2679,7 +2679,7 @@ app.patch("/api/identitas/anggota/:id/verify", requireAdmin, async(req,res)=>{
   try{
     const id=String(req.params.id||"");
     const status=String(req.body?.status_verifikasi||"");
-    if(!/^\\d+$/.test(id)||!["terverifikasi","perlu_perbaikan","menunggu_verifikasi"].includes(status))
+    if(!/^\d+$/.test(id)||!["terverifikasi","perlu_perbaikan","menunggu_verifikasi"].includes(status))
       return res.status(400).json({ok:false,message:"Status verifikasi anggota tidak valid."});
     const updated=await supabaseRequest("anggota_keluarga",{
       method:"PATCH",
