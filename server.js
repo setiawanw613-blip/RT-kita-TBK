@@ -2675,6 +2675,26 @@ app.patch("/api/identitas/:id/ocr", requireAdmin, async (req,res) => {
   }
 });
 
+app.patch("/api/identitas/anggota/:id/verify", requireAdmin, async(req,res)=>{
+  try{
+    const id=String(req.params.id||"");
+    const status=String(req.body?.status_verifikasi||"");
+    if(!/^\d+$/.test(id)||!["terverifikasi","perlu_perbaikan","menunggu_verifikasi"].includes(status))
+      return res.status(400).json({ok:false,message:"Status verifikasi anggota tidak valid."});
+    const updated=await supabaseRequest("anggota_keluarga",{
+      method:"PATCH",
+      query:"id=eq."+encodeURIComponent(id),
+      body:{status_verifikasi:status}
+    });
+    const row=Array.isArray(updated)?updated[0]:updated;
+    if(!row)return res.status(404).json({ok:false,message:"Anggota keluarga tidak ditemukan."});
+    return res.json({ok:true,message:status==="terverifikasi"?"Anggota keluarga berhasil disetujui.":"Anggota keluarga ditandai perlu perbaikan."});
+  }catch(error){
+    console.error("VERIFIKASI ANGGOTA KELUARGA ERROR:",error);
+    return res.status(500).json({ok:false,message:"Gagal memperbarui verifikasi anggota keluarga."});
+  }
+});
+
 app.patch("/api/identitas/:id/verify", requireAdmin, async (req,res) => {
   try{
     const id=String(req.params.id||"");

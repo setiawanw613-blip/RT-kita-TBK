@@ -1897,7 +1897,7 @@ function renderArsipIdentitas(){
       <div style="font-size:12px;margin:5px 0 10px">${(window._identitasMembers||[]).filter(m=>String(m.keluarga_id)===String(f.id)).map(m=>{
         const status=m.status_verifikasi==='terverifikasi'?'Terverifikasi':m.status_verifikasi==='perlu_perbaikan'?'Perlu perbaikan':'Menunggu verifikasi';
         const color=m.status_verifikasi==='terverifikasi'?'#dcfce7':m.status_verifikasi==='perlu_perbaikan'?'#fee2e2':'#fef3c7';
-        return '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid #f1f5f9"><span>'+esc(m.nama_lengkap)+' · '+esc(m.hubungan_keluarga)+'</span><span style="white-space:nowrap;background:'+color+';padding:4px 7px;border-radius:10px;font-size:10px;font-weight:700">'+status+'</span></div>';
+        return '<div style="padding:9px 0;border-bottom:1px solid #f1f5f9"><div style="display:flex;align-items:center;justify-content:space-between;gap:8px"><span style="font-weight:650">'+esc(m.nama_lengkap)+' · '+esc(m.hubungan_keluarga)+'</span><span style="white-space:nowrap;background:'+color+';padding:4px 7px;border-radius:10px;font-size:10px;font-weight:700">'+status+'</span></div>'+(m.status_verifikasi==='terverifikasi'?'<div style="font-size:11px;color:#166534;margin-top:6px">✓ Sudah disetujui</div>':'<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:7px"><button class="btn" style="margin:0;padding:6px 9px;font-size:11px" onclick="verifikasiAnggotaKeluarga('+Number(m.id)+',\'terverifikasi\')">✓ Setujui anggota</button><button class="btn secondary" style="margin:0;padding:6px 9px;font-size:11px" onclick="verifikasiAnggotaKeluarga('+Number(m.id)+',\'perlu_perbaikan\')">Perlu perbaikan</button></div>')+'</div>';
       }).join('')||'<span class="muted">Belum ada anggota manual.</span>'}</div>
       <b style="font-size:12px">Kartu Keluarga (${kk.length})</b>${kk.map(docCard).join("")||'<p class="muted" style="font-size:12px">KK belum diunggah.</p>'}
       <b style="font-size:12px;display:block;margin-top:10px">KTP Anggota (${ktp.length})</b>${ktp.map(docCard).join("")||'<p class="muted" style="font-size:12px">KTP belum diunggah.</p>'}
@@ -1906,6 +1906,17 @@ function renderArsipIdentitas(){
   }).join("")||(docs.length?'<p class="muted">Tidak ada arsip keluarga.</p>':'<p class="muted">Belum ada dokumen yang diarsipkan.</p>');
 }
 
+
+async function verifikasiAnggotaKeluarga(id,status){
+  if(!Number.isInteger(Number(id))||!["terverifikasi","perlu_perbaikan"].includes(status))return;
+  const label=status==="terverifikasi"?"menyetujui anggota keluarga ini":"menandai anggota ini perlu perbaikan";
+  if(!confirm("Yakin ingin "+label+"?"))return;
+  try{
+    const result=await api("/api/identitas/anggota/"+Number(id)+"/verify",{method:"PATCH",body:JSON.stringify({status_verifikasi:status})});
+    alert(result.message||"Status verifikasi anggota berhasil diperbarui.");
+    await muatArsipIdentitas();
+  }catch(error){alert(error.message||"Status verifikasi gagal diperbarui.");}
+}
 
 async function simpanAnggotaDariKtp(id){
   const get=suffix=>document.getElementById(suffix+"_"+id)?.value?.trim()||"";
