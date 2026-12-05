@@ -1722,7 +1722,14 @@ async function arsipIdentitasAdmin(){
       <input id="manualKkHead" placeholder="Nama kepala keluarga" style="width:100%;box-sizing:border-box">
       <label style="display:block;margin-top:8px">Alamat</label>
       <input id="manualKkAddress" placeholder="Alamat lengkap" style="width:100%;box-sizing:border-box">
-      <div id="manualKkMembers" style="margin-top:12px">
+      <label style="display:block;margin-top:8px">Gang / Blok</label>
+      <input id="manualKkGang" placeholder="Contoh: Gang A / Blok 02" style="width:100%;box-sizing:border-box">
+      <label style="display:block;margin-top:8px">Status tempat tinggal</label>
+      <select id="manualKkStatusHunian" style="width:100%;box-sizing:border-box">
+        <option value="Warga Tetap">Warga Tetap</option><option value="Warga Kontrak">Warga Kontrak / Ngontrak</option>
+        <option value="Menumpang">Menumpang</option><option value="Kos">Kos</option><option value="Lainnya">Lainnya</option>
+      </select>
+      <div id="manualKkMembers style="margin-top:12px">
         <div class="manual-kk-member" style="border-top:1px solid #e2e8f0;padding-top:10px;margin-top:8px">
           <label>Nama anggota</label>
           <input class="manual-member-name" placeholder="Nama lengkap" style="width:100%;box-sizing:border-box">
@@ -1808,6 +1815,8 @@ async function simpanDataKkManual(){
   const no_kk=String(document.getElementById("manualKkNo")?.value||"").replace(/\D/g,"");
   const kepala_keluarga=String(document.getElementById("manualKkHead")?.value||"").trim();
   const alamat=String(document.getElementById("manualKkAddress")?.value||"").trim();
+  const gang=String(document.getElementById("manualKkGang")?.value||"").trim();
+  const status_hunian=String(document.getElementById("manualKkStatusHunian")?.value||"Warga Tetap").trim();
   const anggota=[...document.querySelectorAll("#manualKkMembers .manual-kk-member")].map(row=>({
     nama_lengkap:row.querySelector(".manual-member-name")?.value.trim()||"",
     hubungan_keluarga:row.querySelector(".manual-member-relation")?.value||"Lainnya"
@@ -1818,11 +1827,13 @@ async function simpanDataKkManual(){
   if(!anggota.length){if(msg)msg.textContent="Isi minimal satu nama anggota keluarga.";return;}
   try{
     if(msg)msg.textContent="Menyimpan data...";
-    const result=await api("/api/identitas/keluarga-manual",{method:"POST",body:JSON.stringify({no_kk,kepala_keluarga,alamat,rt:"004",rw:"01",anggota})});
+    const result=await api("/api/identitas/keluarga-manual",{method:"POST",body:JSON.stringify({no_kk,kepala_keluarga,alamat,gang,status_hunian,rt:"004",rw:"01",anggota})});
     if(msg)msg.textContent=result.message||"Data KK berhasil disimpan dan menunggu verifikasi.";
     document.getElementById("manualKkNo").value="";
     document.getElementById("manualKkHead").value="";
     document.getElementById("manualKkAddress").value="";
+    document.getElementById("manualKkGang").value="";
+    document.getElementById("manualKkStatusHunian").value="Warga Tetap";
     document.getElementById("manualKkMembers").innerHTML="";
     tambahBarisAnggotaManual();
     await muatArsipIdentitas();
@@ -1883,6 +1894,11 @@ function renderArsipIdentitas(){
     return `<div style="border:1px solid #dbe5f2;border-radius:12px;padding:11px;margin:10px 0">
       <b>🏠 ${esc(f.kepala_keluarga||"Keluarga")}</b>
       <div class="muted" style="font-size:11px;margin:3px 0 8px">No. KK: •••• ${esc(String(f.no_kk||"").slice(-4))} · ${esc(f.alamat||"")}</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;margin:8px 0">
+        <div><label style="font-size:11px;margin:0 0 4px">Gang / Blok</label><input id="arsipGang_${Number(f.id)}" value="${esc(f.gang||"")}" placeholder="Gang / Blok" style="padding:8px;font-size:12px"></div>
+        <div><label style="font-size:11px;margin:0 0 4px">Status Hunian</label><select id="arsipHunian_${Number(f.id)}" style="padding:8px;font-size:12px">${["Warga Tetap","Warga Kontrak","Menumpang","Kos","Lainnya"].map(v=>'<option value="'+esc(v)+'" '+(String(f.status_hunian||"Warga Tetap")===v?"selected":"")+'>'+esc(v==="Warga Kontrak"?"Kontrak / Ngontrak":v)+'</option>').join("")}</select></div>
+      </div>
+      <button class="btn secondary" style="width:100%;margin:0 0 9px;font-size:12px" onclick="simpanDataAdministrasiArsip(${Number(f.id)})">💾 Simpan Gang & Status Hunian</button>
       <b style="font-size:12px">Anggota keluarga (${(window._identitasMembers||[]).filter(m=>String(m.keluarga_id)===String(f.id)).length})</b>
       <div style="font-size:12px;font-weight:700;margin:7px 0 5px;color:#92400e">Status verifikasi anggota</div>
       <div style="font-size:12px;margin:5px 0 10px">${(window._identitasMembers||[]).filter(m=>String(m.keluarga_id)===String(f.id)).map(m=>{
@@ -1898,6 +1914,15 @@ function renderArsipIdentitas(){
 }
 
 
+async function simpanDataAdministrasiArsip(id){
+  const gang=String(document.getElementById("arsipGang_"+id)?.value||"").trim();
+  const status_hunian=String(document.getElementById("arsipHunian_"+id)?.value||"").trim();
+  if(!Number.isInteger(Number(id))||!["Warga Tetap","Warga Kontrak","Menumpang","Kos","Lainnya"].includes(status_hunian)){alert("Periksa kembali Gang dan Status Hunian.");return;}
+  try{
+    const result=await api("/api/identitas/keluarga/"+Number(id),{method:"PATCH",body:JSON.stringify({gang,status_hunian})});
+    alert(result.message||"Data administrasi keluarga berhasil diperbarui.");await muatArsipIdentitas();
+  }catch(error){alert(error.message||"Data administrasi keluarga gagal diperbarui.");}
+}
 async function verifikasiAnggotaKeluarga(id,status){
   if(!Number.isInteger(Number(id))||!["terverifikasi","perlu_perbaikan"].includes(status))return;
   const label=status==="terverifikasi"?"menyetujui anggota keluarga ini":"menandai anggota ini perlu perbaikan";
