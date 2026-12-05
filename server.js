@@ -1942,6 +1942,13 @@ app.patch("/api/residents/:id", requireAdmin, async (req, res) => {
       }
     }
 
+    // Nomor HP bersifat opsional pada data warga. Simpan nilai kosong sebagai
+    // NULL agar indeks unik tidak menolak beberapa warga tanpa nomor HP.
+    if (body.no_hp !== undefined) {
+      const noHp = String(body.no_hp ?? "").trim().replace(/[\\s-]/g, "");
+      body.no_hp = noHp || null;
+    }
+
     if (body.gang !== undefined) {
       body.gang = String(body.gang || "").trim();
       if (body.gang.length > 80) {
