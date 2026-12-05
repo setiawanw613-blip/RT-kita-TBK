@@ -1870,7 +1870,6 @@ function renderArsipIdentitas(){
     <div style="background:#fef2f2;border-radius:9px;padding:9px;text-align:center"><b>${nikIssues}</b><div style="font-size:10px;color:#64748b">NIK perlu dicek</div></div>
   </div>`+families.map(f=>{
     const list=docs.filter(d=>String(d.keluarga_id)===String(f.id));
-    if(!list.length)return "";
     const kk=list.filter(d=>d.jenis_dokumen==="KK");
     const ktp=list.filter(d=>d.jenis_dokumen==="KTP");
     const docCard=d=>{
