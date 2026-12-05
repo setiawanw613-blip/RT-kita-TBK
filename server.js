@@ -2242,7 +2242,7 @@ async function buatSignedUrlIdentitas(pathObject) {
 app.get("/api/identitas", requireAdmin, async (req, res) => {
   try {
     const [families, docs, members] = await Promise.all([
-      supabaseRequest("keluarga", { query: "select=id,no_kk,kepala_keluarga,alamat,rt,rw&order=created_at.desc&limit=2000" }),
+      supabaseRequest("keluarga", { query: "select=id,no_kk,kepala_keluarga,alamat,rt,rw,gang,status_hunian&order=created_at.desc&limit=2000" }),
       supabaseRequest("dokumen_identitas", { query: "select=id,keluarga_id,warga_id,jenis_dokumen,nama_file,mime_type,ukuran_bytes,ocr_text,ocr_data,status_verifikasi,uploaded_at&order=uploaded_at.desc&limit=5000" }),
       supabaseRequest("anggota_keluarga", { query: "select=id,keluarga_id,nama_lengkap,hubungan_keluarga,status_verifikasi,warga_id,created_at&order=created_at.asc&limit=10000" })
     ]);
@@ -2290,9 +2290,13 @@ app.post("/api/identitas/keluarga-manual", requireAdmin, async(req,res)=>{
     const no_kk=String(req.body?.no_kk||"").replace(/\D/g,"");
     const kepala_keluarga=String(req.body?.kepala_keluarga||"").trim().slice(0,120);
     const alamat=String(req.body?.alamat||"").trim().slice(0,500);
+    const gang=String(req.body?.gang||"").trim().slice(0,80);
+    const status_hunian=String(req.body?.status_hunian||"Warga Tetap").trim();
     const rt=String(req.body?.rt||"004").trim().slice(0,8);
     const rw=String(req.body?.rw||"01").trim().slice(0,8);
     const members=Array.isArray(req.body?.anggota)?req.body.anggota.slice(0,40):[];
+    if(!["Warga Tetap","Warga Kontrak","Menumpang","Kos","Lainnya"].includes(status_hunian))
+      return res.status(400).json({ok:false,message:"Status hunian tidak valid."});
     if(!/^\d{16}$/.test(no_kk)||kepala_keluarga.length<2||!alamat||!members.length)
       return res.status(400).json({ok:false,message:"Nomor KK 16 digit, kepala keluarga, alamat, dan minimal satu anggota wajib diisi."});
     const allowed=["Kepala Keluarga","Istri","Suami","Anak","Orang Tua","Lainnya"];
@@ -2305,7 +2309,7 @@ app.post("/api/identitas/keluarga-manual", requireAdmin, async(req,res)=>{
       if(Array.isArray(existingMembers)&&existingMembers.length)
         return res.status(409).json({ok:false,message:"Data anggota untuk nomor KK ini sudah pernah dimasukkan. Buka data keluarga untuk menghindari data ganda."});
     }else{
-      const inserted=await supabaseRequest("keluarga",{method:"POST",body:{no_kk,kepala_keluarga,alamat,rt,rw}});
+      const inserted=await supabaseRequest("keluarga",{method:"POST",body:{no_kk,kepala_keluarga,alamat,gang:gang||null,status_hunian,rt,rw}});
       family=Array.isArray(inserted)?inserted[0]:inserted;
     }
     if(!family?.id)throw new Error("Data keluarga gagal dibuat.");
@@ -2315,6 +2319,28 @@ app.post("/api/identitas/keluarga-manual", requireAdmin, async(req,res)=>{
   }catch(error){
     console.error("MANUAL FAMILY ENTRY ERROR:",error);
     res.status(500).json({ok:false,message:"Data KK belum berhasil disimpan. Pastikan migrasi anggota_keluarga sudah diterapkan."});
+  }
+});
+
+
+app.patch("/api/identitas/keluarga/:id", requireAdmin, async(req,res)=>{
+  try{
+    const id=String(req.params.id||"");
+    const gang=String(req.body?.gang||"").trim().slice(0,80);
+    const status_hunian=String(req.body?.status_hunian||"").trim();
+    if(!/^\d+$/.test(id)||!["Warga Tetap","Warga Kontrak","Menumpang","Kos","Lainnya"].includes(status_hunian))
+      return res.status(400).json({ok:false,message:"Data Gang atau Status Hunian tidak valid."});
+    const rows=await supabaseRequest("keluarga",{query:"select=id,no_kk&id=eq."+encodeURIComponent(id)+"&limit=1"});
+    const family=Array.isArray(rows)?rows[0]:null;
+    if(!family)return res.status(404).json({ok:false,message:"Data keluarga tidak ditemukan."});
+    const updated=await supabaseRequest("keluarga",{method:"PATCH",query:"id=eq."+encodeURIComponent(id),body:{gang:gang||null,status_hunian}});
+    await supabaseRequest("warga",{method:"PATCH",query:"keluarga_id=eq."+encodeURIComponent(id),body:{gang:gang||null,status_hunian}});
+    if(family.no_kk)await supabaseRequest("warga",{method:"PATCH",query:"no_kk=eq."+encodeURIComponent(family.no_kk)+"&keluarga_id=is.null",body:{gang:gang||null,status_hunian}});
+    const row=Array.isArray(updated)?updated[0]:updated;
+    return res.json({ok:true,family:row,message:"Gang dan status hunian keluarga berhasil diperbarui. Data anggota yang sudah tercatat ikut diselaraskan."});
+  }catch(error){
+    console.error("UPDATE ARSIP FAMILY ADMIN DATA ERROR:",error);
+    return res.status(500).json({ok:false,message:"Gagal memperbarui Gang dan Status Hunian keluarga."});
   }
 });
 
@@ -2696,7 +2722,7 @@ app.patch("/api/identitas/anggota/:id/verify", requireAdmin, async(req,res)=>{
     // NIK, tanggal lahir, jenis kelamin, dan data lain yang belum tersedia tetap kosong.
     if(status==="terverifikasi" && !member.warga_id){
       const familyRows=await supabaseRequest("keluarga",{
-        query:"select=id,no_kk,alamat,rt,rw&id=eq."+encodeURIComponent(member.keluarga_id)+"&limit=1"
+        query:"select=id,no_kk,alamat,rt,rw,gang,status_hunian&id=eq."+encodeURIComponent(member.keluarga_id)+"&limit=1"
       });
       const family=Array.isArray(familyRows)?familyRows[0]:null;
       if(!family)return res.status(404).json({ok:false,message:"Arsip KK anggota tidak ditemukan."});
@@ -2717,6 +2743,8 @@ app.patch("/api/identitas/anggota/:id/verify", requireAdmin, async(req,res)=>{
             alamat:family.alamat||null,
             rt:family.rt||null,
             rw:family.rw||null,
+            gang:family.gang||null,
+            status_hunian:family.status_hunian||"Warga Tetap",
             keluarga_id:member.keluarga_id,
             hubungan_keluarga:member.hubungan_keluarga||"Lainnya",
             status_warga:"menunggu_verifikasi"
@@ -2785,7 +2813,7 @@ app.post("/api/identitas/:id/anggota", requireAdmin, async(req,res)=>{
     const docs=await supabaseRequest("dokumen_identitas",{query:"select=id,keluarga_id,jenis_dokumen,warga_id&id=eq."+encodeURIComponent(docId)+"&limit=1"});
     const doc=Array.isArray(docs)?docs[0]:null;
     if(!doc||doc.jenis_dokumen!=="KTP")return res.status(404).json({ok:false,message:"Arsip KTP tidak ditemukan."});
-    const familyRows=await supabaseRequest("keluarga",{query:"select=id,no_kk,alamat,rt,rw&id=eq."+encodeURIComponent(doc.keluarga_id)+"&limit=1"});
+    const familyRows=await supabaseRequest("keluarga",{query:"select=id,no_kk,alamat,rt,rw,gang,status_hunian&id=eq."+encodeURIComponent(doc.keluarga_id)+"&limit=1"});
     const family=Array.isArray(familyRows)?familyRows[0]:null;
     if(!family)return res.status(404).json({ok:false,message:"Data keluarga tidak ditemukan."});
     const existing=await supabaseRequest("warga",{query:"select=id,keluarga_id,nama_lengkap,nik&nik=eq."+encodeURIComponent(nik)+"&limit=1"});
@@ -2801,6 +2829,7 @@ app.post("/api/identitas/:id/anggota", requireAdmin, async(req,res)=>{
           nama_lengkap:nama,nik,no_kk:family.no_kk,jenis_kelamin:jenisKelamin,
           tempat_lahir:tempatLahir||null,tanggal_lahir:tanggalLahir||null,
           alamat:family.alamat||"",rt:family.rt||"04",rw:family.rw||"01",
+          gang:family.gang||null,status_hunian:family.status_hunian||"Warga Tetap",
           hubungan_keluarga:hubungan,keluarga_id:doc.keluarga_id,
           status_warga:"menunggu_verifikasi"
         }
