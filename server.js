@@ -2288,6 +2288,50 @@ app.post("/api/identitas/keluarga", requireAdmin, async (req, res) => {
 });
 
 
+app.post("/api/identitas/keluarga/:id/sync-kepala", requireAdmin, async(req,res)=>{
+  try{
+    const familyId=String(req.params.id||"");
+    if(!/^\d+$/.test(familyId))return res.status(400).json({ok:false,message:"ID keluarga tidak valid."});
+    const rows=await supabaseRequest("keluarga",{query:"select=id,no_kk,kepala_keluarga,alamat,rt,rw,gang,status_hunian&id=eq."+encodeURIComponent(familyId)+"&limit=1"});
+    const family=Array.isArray(rows)?rows[0]:null;
+    if(!family)return res.status(404).json({ok:false,message:"Data keluarga tidak ditemukan."});
+    const nama=String(req.body?.nama_lengkap||family.kepala_keluarga||"").trim().slice(0,120);
+    if(nama.length<2)return res.status(400).json({ok:false,message:"Nama kepala keluarga belum tersedia."});
+    const norm=v=>String(v||"").normalize("NFKD").toUpperCase().replace(/[^A-Z0-9]/g,"");
+    const members=await supabaseRequest("anggota_keluarga",{query:"select=id,warga_id,nama_lengkap,hubungan_keluarga&keluarga_id=eq."+encodeURIComponent(familyId)+"&limit=100"});
+    const member=(Array.isArray(members)?members:[]).find(m=>norm(m.nama_lengkap)===norm(nama)&&m.hubungan_keluarga==="Kepala Keluarga");
+    const residents=await supabaseRequest("warga",{query:"select=id,nama_lengkap,nik,keluarga_id,hubungan_keluarga&keluarga_id=eq."+encodeURIComponent(familyId)+"&limit=500"});
+    let warga=(Array.isArray(residents)?residents:[]).find(w=>norm(w.nama_lengkap)===norm(nama));
+    if(!warga){
+      const inserted=await supabaseRequest("warga",{method:"POST",headers:{Prefer:"return=representation"},body:{
+        nama_lengkap:nama,nik:null,no_kk:family.no_kk||null,alamat:family.alamat||"",rt:family.rt||"004",rw:family.rw||"01",
+        gang:family.gang||null,status_hunian:family.status_hunian||"Warga Tetap",hubungan_keluarga:"Kepala Keluarga",
+        keluarga_id:Number(familyId),status_warga:"menunggu_verifikasi"
+      }});
+      warga=Array.isArray(inserted)?inserted[0]:inserted;
+      if(!warga?.id)throw new Error("Data Warga kepala keluarga gagal dibuat.");
+    }else{
+      await supabaseRequest("warga",{method:"PATCH",query:"id=eq."+encodeURIComponent(String(warga.id)),body:{
+        hubungan_keluarga:"Kepala Keluarga",keluarga_id:Number(familyId),no_kk:family.no_kk||null
+      }});
+    }
+    if(member){
+      if(String(member.warga_id||"")!==String(warga.id))
+        await supabaseRequest("anggota_keluarga",{method:"PATCH",query:"id=eq."+encodeURIComponent(String(member.id)),body:{warga_id:warga.id}});
+    }else{
+      const inserted=await supabaseRequest("anggota_keluarga",{method:"POST",headers:{Prefer:"return=representation"},body:{
+        keluarga_id:Number(familyId),nama_lengkap:nama,hubungan_keluarga:"Kepala Keluarga",
+        status_verifikasi:"menunggu_verifikasi",warga_id:warga.id
+      }});
+      if(!(Array.isArray(inserted)?inserted[0]:inserted)?.id)throw new Error("Arsip anggota kepala keluarga gagal dibuat.");
+    }
+    return res.json({ok:true,warga_id:warga.id,nama_lengkap:nama,message:"Kepala keluarga sudah disinkronkan ke Arsip KK dan Data Warga. NIK dapat dilengkapi dari KTP."});
+  }catch(error){
+    console.error("SYNC KEPALA KELUARGA ERROR:",error);
+    return res.status(500).json({ok:false,message:"Gagal menyinkronkan kepala keluarga."});
+  }
+});
+
 app.post("/api/identitas/keluarga-manual", requireAdmin, async(req,res)=>{
   let familyId=null, createdFamily=false, completed=false;
   const createdArchiveIds=[], createdResidentIds=[];
