@@ -2425,6 +2425,7 @@ app.post("/api/identitas/keluarga/:id/anggota-kk", requireAdmin, async(req,res)=
     const family=Array.isArray(families)?families[0]:null;
     if(!family)return res.status(404).json({ok:false,message:"Data keluarga tidak ditemukan."});
     let created=0,duplicates=0,skipped=0,linked=0;
+    const createdWargaIds=[],createdMemberIds=[];
     const normal=s=>String(s||"").normalize("NFKD").toUpperCase().replace(/[^A-Z0-9]/g,"");
     const memberRows=await supabaseRequest("anggota_keluarga",{query:"select=id,warga_id,nama_lengkap,hubungan_keluarga&keluarga_id=eq."+encodeURIComponent(familyId)+"&limit=100"});
     const knownMembers=Array.isArray(memberRows)?memberRows:[];
@@ -2446,6 +2447,7 @@ app.post("/api/identitas/keluarga/:id/anggota-kk", requireAdmin, async(req,res)=
         }});
         warga=Array.isArray(inserted)?inserted[0]:inserted;
         if(!warga?.id)throw new Error("Data warga tidak mengembalikan ID setelah disimpan.");
+        createdWargaIds.push(String(warga.id));
         created++;
       }
       const sameMember=knownMembers.find(row=>
@@ -2465,6 +2467,7 @@ app.post("/api/identitas/keluarga/:id/anggota-kk", requireAdmin, async(req,res)=
         }});
         const newMember=Array.isArray(insertedMember)?insertedMember[0]:insertedMember;
         if(!newMember?.id)throw new Error("Data anggota keluarga gagal disimpan.");
+        createdMemberIds.push(String(newMember.id));
         knownMembers.push(newMember);
         linked++;
       }
@@ -2472,11 +2475,22 @@ app.post("/api/identitas/keluarga/:id/anggota-kk", requireAdmin, async(req,res)=
     return res.status(200).json({ok:true,created,linked,duplicates,skipped,message:"Anggota KK disinkronkan ke Data Warga dan Data Keluarga; data baru menunggu verifikasi Ketua RT."});
   }catch(error){
     console.error("CREATE FAMILY MEMBERS FROM KK ERROR:",error);
-    return res.status(500).json({ok:false,message:"Gagal menyinkronkan anggota KK. Arsip asli tetap tersimpan."});
+    // Compensating rollback: hapus hanya baris yang dibuat oleh request ini.
+    // Baris warga/anggota yang sudah ada tidak disentuh.
+    for(const id of createdMemberIds.reverse()){
+      try{await supabaseRequest("anggota_keluarga",{method:"DELETE",query:"id=eq."+encodeURIComponent(id)});}
+      catch(rollbackError){console.error("ROLLBACK ANGGOTA KK ERROR:",id,rollbackError?.message||rollbackError);}
+    }
+    for(const id of createdWargaIds.reverse()){
+      try{await supabaseRequest("warga",{method:"DELETE",query:"id=eq."+encodeURIComponent(id)});}
+      catch(rollbackError){console.error("ROLLBACK WARGA KK ERROR:",id,rollbackError?.message||rollbackError);}
+    }
+    return res.status(500).json({ok:false,message:"Sinkronisasi anggota KK gagal. Sistem membatalkan data baru dari proses ini; arsip asli tetap tersimpan. Jika pembatalan database gagal, perlu pemeriksaan admin."});
   }
 });
 
 app.post("/api/identitas/:id/anggota-otomatis", requireAdmin, async(req,res)=>{
+  let createdWargaId=null,createdMemberId=null;
   try{
     const docId=String(req.params.id||"");
     const nama=String(req.body?.nama_lengkap||"").trim().slice(0,120);
@@ -2517,6 +2531,8 @@ app.post("/api/identitas/:id/anggota-otomatis", requireAdmin, async(req,res)=>{
         status_warga:"menunggu_verifikasi"
       }});
       warga=Array.isArray(inserted)?inserted[0]:inserted;
+      if(!warga?.id)throw new Error("Data warga hasil OCR tidak mengembalikan ID.");
+      createdWargaId=String(warga.id);
     }
     const familyMembers=await supabaseRequest("anggota_keluarga",{query:"select=id,warga_id,nama_lengkap,hubungan_keluarga&keluarga_id=eq."+encodeURIComponent(String(doc.keluarga_id))+"&limit=100"});
     const archiveMember=(Array.isArray(familyMembers)?familyMembers:[]).find(row=>
@@ -2529,16 +2545,28 @@ app.post("/api/identitas/:id/anggota-otomatis", requireAdmin, async(req,res)=>{
     if(archiveMember){
       await supabaseRequest("anggota_keluarga",{method:"PATCH",query:"id=eq."+encodeURIComponent(String(archiveMember.id)),body:archiveFields});
     }else{
-      await supabaseRequest("anggota_keluarga",{method:"POST",body:{
+      const insertedArchive=await supabaseRequest("anggota_keluarga",{method:"POST",body:{
         keluarga_id:Number(doc.keluarga_id),nama_lengkap:nama,hubungan_keluarga:relasiAman,
         status_verifikasi:"menunggu_verifikasi",...archiveFields
       }});
+      const archiveRow=Array.isArray(insertedArchive)?insertedArchive[0]:insertedArchive;
+      if(!archiveRow?.id)throw new Error("Arsip anggota KTP tidak mengembalikan ID.");
+      createdMemberId=String(archiveRow.id);
     }
     await supabaseRequest("dokumen_identitas",{method:"PATCH",query:"id=eq."+encodeURIComponent(docId),body:{warga_id:warga.id}});
     res.status(200).json({ok:true,created:true,message:"Data anggota keluarga dibuat otomatis dari KTP dan menunggu pemeriksaan Ketua RT.",warga:{id:warga.id,nama_lengkap:warga.nama_lengkap,nik:warga.nik}});
   }catch(error){
     console.error("AUTO REGISTER KTP ERROR:",error);
-    res.status(500).json({ok:false,message:"Gagal mencatat data KTP otomatis. Dokumen asli tetap tersimpan."});
+    // Hapus hanya data baru milik proses ini; data warga/arsip yang sudah ada aman.
+    if(createdMemberId){
+      try{await supabaseRequest("anggota_keluarga",{method:"DELETE",query:"id=eq."+encodeURIComponent(createdMemberId)});}
+      catch(rollbackError){console.error("ROLLBACK ARSIP KTP ERROR:",rollbackError?.message||rollbackError);}
+    }
+    if(createdWargaId){
+      try{await supabaseRequest("warga",{method:"DELETE",query:"id=eq."+encodeURIComponent(createdWargaId)});}
+      catch(rollbackError){console.error("ROLLBACK WARGA KTP ERROR:",rollbackError?.message||rollbackError);}
+    }
+    res.status(500).json({ok:false,message:"Pencatatan KTP gagal. Data baru dari proses ini dibatalkan; foto KTP tetap tersimpan. Jika pembatalan database gagal, perlu pemeriksaan admin."});
   }
 });
 
