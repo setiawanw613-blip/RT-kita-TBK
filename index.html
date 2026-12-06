@@ -1784,7 +1784,7 @@ async function arsipIdentitasAdmin(){
         <input id="identitasManualAlamat" placeholder="Alamat sesuai KK" style="width:100%;box-sizing:border-box">
         <p class="muted" style="font-size:11px;margin:6px 0 0">Jika pembacaan otomatis gagal, data ini dipakai untuk membuat/mencocokkan arsip keluarga. Foto asli tetap disimpan.</p>
       </div>
-      <label>Foto KTP anggota keluarga (opsional, maks. 20 KTP)</label>
+      <label>Foto KTP anggota keluarga (opsional, dapat ditambahkan belakangan; maks. 20 KTP)</label>
       <input id="identitasKTP" type="file" accept="image/*" capture="environment" style="display:none" onchange="tambahFotoKtpKamera(this)">
       <input id="identitasKTPFile" type="file" accept="image/*,.heic,.heif" multiple style="display:none" onchange="tambahFotoKtpKamera(this)">
       <div style="display:flex;gap:8px;margin:7px 0 8px">
@@ -1943,7 +1943,7 @@ function renderArsipIdentitas(){
         <div><label style="font-size:11px;margin:0 0 4px">Status Hunian</label><select id="arsipHunian_${Number(f.id)}" style="padding:8px;font-size:12px">${["Warga Tetap","Warga Kontrak","Menumpang","Kos","Lainnya"].map(v=>'<option value="'+esc(v)+'" '+(String(f.status_hunian||"Warga Tetap")===v?"selected":"")+'>'+esc(v==="Warga Kontrak"?"Kontrak / Ngontrak":v)+'</option>').join("")}</select></div>
       </div>
       <button class="btn secondary" style="width:100%;margin:0 0 9px;font-size:12px" onclick="simpanDataAdministrasiArsip(${Number(f.id)})">💾 Simpan Gang & Status Hunian</button>
-      <div style="margin:8px 0;padding:9px;border:1px dashed #94a3b8;border-radius:9px"><b style="font-size:12px;display:block;margin-bottom:6px">📷 Foto Kartu Keluarga</b><input id="arsipFotoKK_${Number(f.id)}" type="file" accept="image/jpeg,image/png,image/webp,application/pdf" style="display:none" onchange="unggahFotoKKArsip(${Number(f.id)},this)"><button type="button" class="btn secondary" style="width:100%;font-size:12px;margin:0" onclick="document.getElementById('arsipFotoKK_${Number(f.id)}').click()">＋ Unggah / Ganti Foto KK</button><div class="muted" style="font-size:10px;margin-top:4px">Simpan foto/PDF KK di arsip ini, lalu gunakan Lihat / Cetak pada dokumen KK.</div></div><b style="font-size:12px">Anggota keluarga (${(window._identitasMembers||[]).filter(m=>String(m.keluarga_id)===String(f.id)).length})</b>
+      <div style="margin:8px 0;padding:9px;border:1px dashed #94a3b8;border-radius:9px"><b style="font-size:12px;display:block;margin-bottom:6px">📷 Foto Kartu Keluarga</b><input id="arsipFotoKKCamera_${Number(f.id)}" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" style="display:none" onchange="unggahFotoKKArsip(${Number(f.id)},this)"><input id="arsipFotoKKGallery_${Number(f.id)}" type="file" accept="image/jpeg,image/png,image/webp,application/pdf" style="display:none" onchange="unggahFotoKKArsip(${Number(f.id)},this)"><div style="display:flex;gap:7px"><button type="button" class="btn secondary" style="flex:1;font-size:12px;margin:0" onclick="document.getElementById('arsipFotoKKCamera_${Number(f.id)}').click()">📷 Kamera</button><button type="button" class="btn secondary" style="flex:1;font-size:12px;margin:0" onclick="document.getElementById('arsipFotoKKGallery_${Number(f.id)}').click()">📁 Galeri / PDF</button></div><div class="muted" style="font-size:10px;margin-top:4px">Foto disimpan di arsip privat. Maksimal 8 MB. Pilih kamera untuk memotret atau galeri/PDF untuk berkas yang sudah ada.</div></div><b style="font-size:12px">Anggota keluarga (${(window._identitasMembers||[]).filter(m=>String(m.keluarga_id)===String(f.id)).length})</b>
       <div style="font-size:12px;font-weight:700;margin:7px 0 5px;color:#92400e">Status verifikasi anggota</div>
       <div style="font-size:12px;margin:5px 0 10px">${(window._identitasMembers||[]).filter(m=>String(m.keluarga_id)===String(f.id)).map(m=>{
         const status=m.status_verifikasi==='terverifikasi'?'Terverifikasi':m.status_verifikasi==='perlu_perbaikan'?'Perlu perbaikan':'Menunggu verifikasi';
@@ -2366,14 +2366,13 @@ async function uploadArsipIdentitas(){
   const kk=window._identitasKkFile||document.getElementById("identitasKK")?.files?.[0];
   const ktps=Array.from(window._identitasKtpCameraFiles||[]);
   if(!kk){alert("Pilih foto Kartu Keluarga terlebih dahulu.");return;}
-  if(!ktps.length){alert("Pilih juga minimal satu foto KTP. Tambahkan foto KTP anggota keluarga satu per satu.");return;}
   if(kk.size>8*1024*1024||ktps.some(f=>f.size>8*1024*1024)){alert("Setiap foto maksimal 8 MB.");return;}
   if(ktps.length>20){alert("Maksimal 20 foto KTP.");return;}
   const btn=document.getElementById("btnUploadIdentitas");
   const progress=document.getElementById("identitasProgress");
   if(!btn||!progress)return;
   btn.disabled=true;
-  btn.textContent="Menyimpan foto KK & KTP...";
+  btn.textContent=ktps.length?"Menyimpan foto KK & KTP...":"Menyimpan foto KK...";
   const uploadedDocs=[];
   const uploadFailures=[];
   let worker=null;
@@ -2453,7 +2452,7 @@ async function uploadArsipIdentitas(){
     if(!uploadedDocs.some(item=>item.kind==="KK")){
       throw new Error("Foto KK gagal disimpan. "+uploadFailures.join(" | "));
     }
-    if(!uploadedDocs.some(item=>item.kind==="KTP")){
+    if(ktps.length&&!uploadedDocs.some(item=>item.kind==="KTP")){
       throw new Error("Foto KK sudah tersimpan, tetapi seluruh foto KTP gagal. Silakan unggah KTP lagi. "+uploadFailures.join(" | "));
     }
 
@@ -2475,7 +2474,7 @@ async function uploadArsipIdentitas(){
     }
 
     let ktpMatched=0,ktpNeedsReview=0;
-    if(!worker){
+    if(ktps.length&&!worker){
       try{worker=await loadTesseractIdentitas();}catch(error){console.warn("OCR KTP tidak tersedia:",error);}
     }
     for(const item of uploadedDocs){
@@ -2515,10 +2514,14 @@ async function uploadArsipIdentitas(){
     const kkStatus=document.getElementById("identitasKKStatus");
     const ktpStatus=document.getElementById("identitasKTPStatus");
     if(kkStatus)kkStatus.textContent="✓ Foto KK tersimpan.";
-    if(ktpStatus)ktpStatus.textContent="✓ "+uploadedDocs.filter(item=>item.kind==="KTP").length+" foto KTP tersimpan.";
+    if(ktpStatus)ktpStatus.textContent=ktps.length
+      ?"✓ "+uploadedDocs.filter(item=>item.kind==="KTP").length+" foto KTP tersimpan."
+      :"KTP belum diunggah (opsional); bisa ditambahkan nanti.";
     await muatArsipIdentitas();
-    progress.textContent="Arsip selesai. "+memberMessage+" KTP cocok otomatis: "+ktpMatched+"; perlu pemeriksaan: "+ktpNeedsReview+"."+(uploadFailures.length?" Sebagian upload gagal: "+uploadFailures.join(" | "):"");
-    alert("Arsip dokumen selesai. KK tersimpan dan "+uploadedDocs.filter(item=>item.kind==="KTP").length+" foto KTP tersimpan.\n"+memberMessage+"\nKTP cocok otomatis: "+ktpMatched+"; perlu pemeriksaan: "+ktpNeedsReview+"."+(uploadFailures.length?"\nCatatan upload: "+uploadFailures.join(" | "):""));
+    const ktpSaved=uploadedDocs.filter(item=>item.kind==="KTP").length;
+    const resultMessage="Arsip KK tersimpan. "+(ktps.length?ktpSaved+" foto KTP tersimpan.":"KTP belum diunggah dan dapat ditambahkan kapan saja.")+" "+memberMessage+" KTP cocok otomatis: "+ktpMatched+"; perlu pemeriksaan: "+ktpNeedsReview+"."+(uploadFailures.length?" Sebagian upload gagal: "+uploadFailures.join(" | "):"");
+    progress.textContent=resultMessage;
+    alert(resultMessage);
   }catch(error){
     console.error("PENDATAAN KK ERROR:",error);
     progress.textContent=error.message||"Pendataan belum selesai.";
