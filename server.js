@@ -1485,11 +1485,20 @@ app.get("/api/ketua-gang/penerimaan-tunai", requireGangLead, async (req,res)=>{
 /* STATISTIK KEPENDUDUKAN — KHUSUS KETUA RT */
 app.get("/api/statistik-kependudukan", requireAdmin, async (req, res) => {
   try {
-    const rows = await supabaseRequest("warga", {
-      query: "select=id,nik,status_hunian,status_warga&status_warga=eq.aktif&limit=5000"
-    });
+    // Ambil semua variasi kapitalisasi status; normalisasi aktif dilakukan di helper.
+    const [rows, familyRows] = await Promise.all([
+      supabaseRequest("warga", {
+        query: "select=id,nik,no_kk,status_hunian,status_warga&limit=5000"
+      }),
+      supabaseRequest("keluarga", {
+        query: "select=id,no_kk&limit=5000"
+      })
+    ]);
     res.setHeader("Cache-Control", "no-store");
-    res.json(buildPopulationStats(Array.isArray(rows) ? rows : []));
+    res.json(buildPopulationStats(
+      Array.isArray(rows) ? rows : [],
+      Array.isArray(familyRows) ? familyRows : []
+    ));
   } catch (error) {
     console.error("STATISTIK KEPENDUDUKAN ERROR:", error);
     res.status(500).json({ ok: false, message: "Gagal memuat statistik kependudukan." });
