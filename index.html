@@ -2435,24 +2435,14 @@ async function uploadArsipIdentitas(){
       }
     }
 
-    let kkMemberResult={created:0,duplicates:0,skipped:0};
-    let memberMessage="OCR belum berhasil membaca daftar anggota dengan yakin. Foto KK dan KTP tetap tersimpan; data anggota menunggu pemeriksaan.";
+    let kkMemberResult={created:0,linked:0,duplicates:0,skipped:0};
+    let memberMessage="OCR belum berhasil membaca daftar anggota dengan NIK yang cukup jelas. Foto KK tetap tersimpan; data anggota dapat dilengkapi melalui input manual.";
     if(kkMembers.length){
-      const preview=kkMembers.map((m,index)=>(index+1)+". "+m.nama_lengkap+" — "+m.hubungan_keluarga+" — NIK "+m.nik.slice(0,4)+"••••••••"+m.nik.slice(-4)).join("\n");
-      const approved=confirm(
-        "HASIL PEMBACAAN KK\nNomor KK: •••• "+String(parsedKk.no_kk||"").slice(-4)+
-        "\nAnggota terdeteksi: "+kkMembers.length+"\n\n"+preview+
-        "\n\nPeriksa hasil dengan dokumen asli. Simpan kandidat data warga?"
-      );
-      if(approved){
-        progress.textContent="Menyimpan kandidat anggota keluarga...";
-        kkMemberResult=await api("/api/identitas/keluarga/"+familyId+"/anggota-kk",{
-          method:"POST",body:JSON.stringify({anggota:kkMembers})
-        });
-        memberMessage="Anggota baru: "+Number(kkMemberResult.created||0)+", duplikat: "+Number(kkMemberResult.duplicates||0)+", dilewati: "+Number(kkMemberResult.skipped||0)+".";
-      }else{
-        memberMessage="Foto KK dan KTP tersimpan. Penyimpanan data anggota dibatalkan untuk diperiksa nanti.";
-      }
+      progress.textContent="Menyinkronkan anggota KK ke Data Warga dan Data Keluarga...";
+      kkMemberResult=await api("/api/identitas/keluarga/"+familyId+"/anggota-kk",{
+        method:"POST",body:JSON.stringify({anggota:kkMembers})
+      });
+      memberMessage="Anggota baru: "+Number(kkMemberResult.created||0)+", terhubung: "+Number(kkMemberResult.linked||0)+", duplikat lintas keluarga: "+Number(kkMemberResult.duplicates||0)+", perlu dilengkapi: "+Number(kkMemberResult.skipped||0)+".";
     }
 
     let ktpMatched=0,ktpNeedsReview=0;
