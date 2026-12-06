@@ -2494,7 +2494,7 @@ app.post("/api/identitas/keluarga/:id/anggota-kk", requireAdmin, async(req,res)=
 });
 
 app.post("/api/identitas/:id/anggota-otomatis", requireAdmin, async(req,res)=>{
-  let createdWargaId=null,createdMemberId=null;
+  let createdWargaId=null,createdMemberId=null,updatedArchiveSnapshot=null;
   try{
     const docId=String(req.params.id||"");
     const nama=String(req.body?.nama_lengkap||"").trim().slice(0,120);
@@ -2547,6 +2547,7 @@ app.post("/api/identitas/:id/anggota-otomatis", requireAdmin, async(req,res)=>{
     if(tempatLahir)archiveFields.tempat_lahir=tempatLahir;
     if(tanggalLahir)archiveFields.tanggal_lahir=tanggalLahir;
     if(archiveMember){
+      updatedArchiveSnapshot={id:String(archiveMember.id),body:{warga_id:archiveMember.warga_id??null,pekerjaan:archiveMember.pekerjaan??null,tempat_lahir:archiveMember.tempat_lahir??null,tanggal_lahir:archiveMember.tanggal_lahir??null}};
       await supabaseRequest("anggota_keluarga",{method:"PATCH",query:"id=eq."+encodeURIComponent(String(archiveMember.id)),body:archiveFields});
     }else{
       const insertedArchive=await supabaseRequest("anggota_keluarga",{method:"POST",body:{
@@ -2561,6 +2562,11 @@ app.post("/api/identitas/:id/anggota-otomatis", requireAdmin, async(req,res)=>{
     res.status(200).json({ok:true,created:true,message:"Data anggota keluarga dibuat otomatis dari KTP dan menunggu pemeriksaan Ketua RT.",warga:{id:warga.id,nama_lengkap:warga.nama_lengkap,nik:warga.nik}});
   }catch(error){
     console.error("AUTO REGISTER KTP ERROR:",error);
+    // Pulihkan anggota arsip lama jika proses gagal setelah memperbaruinya.
+    if(updatedArchiveSnapshot){
+      try{await supabaseRequest("anggota_keluarga",{method:"PATCH",query:"id=eq."+encodeURIComponent(updatedArchiveSnapshot.id),body:updatedArchiveSnapshot.body});}
+      catch(rollbackError){console.error("ROLLBACK PEMBARUAN ARSIP KTP ERROR:",rollbackError?.message||rollbackError);}
+    }
     // Hapus hanya data baru milik proses ini; data warga/arsip yang sudah ada aman.
     if(createdMemberId){
       try{await supabaseRequest("anggota_keluarga",{method:"DELETE",query:"id=eq."+encodeURIComponent(createdMemberId)});}
