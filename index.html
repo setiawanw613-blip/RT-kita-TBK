@@ -1440,16 +1440,20 @@ async function statistikKependudukan(){
   try{
     const d=await api("/api/statistik-kependudukan");
     const cards=[
+      ["📄 Jumlah KK (No. KK unik)",d.jumlahKK],
       ["👥 Total warga aktif",d.totalWarga],
       ["🏡 Warga menetap",d.wargaMenetap],
       ["🔑 Warga mengontrak",d.wargaKontrak],
+      ["🪪 Warga belum punya KK",d.wargaTanpaKK],
       ["📝 Status hunian belum diisi",d.statusHunianBelumDiisi],
       ["🪪 Belum ada NIK tercatat",d.belumAdaNik]
     ];
     const target=document.getElementById("populationStats");
     if(target) target.innerHTML=cards.map(([label,value])=>`<div class="stat"><span>${label}</span><b>${Number(value)||0}</b></div>`).join("");
     const notes=[];
-    if(Number(d.statusHunianBelumDiisi)>0) notes.push(`${Number(d.statusHunianBelumDiisi)} warga belum memiliki status hunian. Lengkapi melalui menu Data Warga.`);
+    notes.push(`${Number(d.jumlahKK)||0} KK unik tercatat. Angka ini dihitung dari No. KK unik, bukan jumlah anggota keluarga.`);
+    if(Number(d.wargaTanpaKK)>0) notes.push(`${Number(d.wargaTanpaKK)} warga aktif belum memiliki No. KK. Lengkapi melalui Data Warga/Arsip KK.`);
+    if(Number(d.statusHunianBelumDiisi)>0) notes.push(`${Number(d.statusHunianBelumDiisi)} warga belum memiliki status hunian yang dikenali. Lengkapi melalui menu Data Warga.`);
     if(Number(d.belumAdaNik)>0) notes.push(`${Number(d.belumAdaNik)} warga belum memiliki NIK tercatat. Periksa dokumen identitasnya.`);
     if(!notes.length) notes.push("Status hunian dan NIK seluruh warga aktif sudah terisi pada data yang tercatat.");
     const noteTarget=document.getElementById("populationNotes");

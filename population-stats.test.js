@@ -4,15 +4,22 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const { buildPopulationStats } = require("./population-stats");
 
-test("menghitung warga aktif menurut status hunian dan NIK", () => {
+test("menghitung warga aktif, KK unik, kontrak, dan warga tanpa KK secara terpisah", () => {
   const stats = buildPopulationStats([
-    { status_warga: "aktif", status_hunian: "Warga Tetap", nik: "123" },
-    { status_warga: "aktif", status_hunian: "Warga Kontrak", nik: "456" },
-    { status_warga: "aktif", status_hunian: null, nik: "" },
-    { status_warga: "nonaktif", status_hunian: "Warga Tetap", nik: "789" }
+    { status_warga: "aktif", status_hunian: "Warga Tetap", nik: "123", no_kk: "1111" },
+    { status_warga: "Aktif", status_hunian: "Warga Kontrak", nik: "456", no_kk: "1111" },
+    { status_warga: "aktif", status_hunian: null, nik: "", no_kk: null },
+    { status_warga: "nonaktif", status_hunian: "Warga Tetap", nik: "789", no_kk: "2222" }
+  ], [
+    { no_kk: "1111" },
+    { no_kk: "11-11" },
+    { no_kk: "3333" }
   ]);
   assert.deepEqual(stats, {
     totalWarga: 3,
+    jumlahKK: 2,
+    wargaDenganKK: 2,
+    wargaTanpaKK: 1,
     wargaMenetap: 1,
     wargaKontrak: 1,
     statusHunianBelumDiisi: 1,
@@ -21,7 +28,14 @@ test("menghitung warga aktif menurut status hunian dan NIK", () => {
   });
 });
 
-test("status hunian tidak dikenal masuk kelompok belum diisi", () => {
+test("nomor KK dari Data Warga ikut terhitung bila belum ada di arsip keluarga", () => {
+  const stats = buildPopulationStats([
+    { status_warga: "aktif", no_kk: "1234567890123456", status_hunian: "Warga Tetap" }
+  ], []);
+  assert.equal(stats.jumlahKK, 1);
+});
+
+test("status hunian tidak dikenal masuk kelompok belum diisi, bukan kontrak", () => {
   const stats = buildPopulationStats([{ status_warga: "aktif", status_hunian: "Kos", nik: "1" }]);
   assert.equal(stats.statusHunianBelumDiisi, 1);
   assert.equal(stats.wargaKontrak, 0);
