@@ -2299,9 +2299,13 @@ app.post("/api/identitas/keluarga/:id/sync-kepala", requireAdmin, async(req,res)
     if(nama.length<2)return res.status(400).json({ok:false,message:"Nama kepala keluarga belum tersedia."});
     const norm=v=>String(v||"").normalize("NFKD").toUpperCase().replace(/[^A-Z0-9]/g,"");
     const members=await supabaseRequest("anggota_keluarga",{query:"select=id,warga_id,nama_lengkap,hubungan_keluarga&keluarga_id=eq."+encodeURIComponent(familyId)+"&limit=100"});
-    const member=(Array.isArray(members)?members:[]).find(m=>norm(m.nama_lengkap)===norm(nama)&&m.hubungan_keluarga==="Kepala Keluarga");
-    const residents=await supabaseRequest("warga",{query:"select=id,nama_lengkap,nik,keluarga_id,hubungan_keluarga&keluarga_id=eq."+encodeURIComponent(familyId)+"&limit=500"});
-    let warga=(Array.isArray(residents)?residents:[]).find(w=>norm(w.nama_lengkap)===norm(nama));
+    const member=(Array.isArray(members)?members:[]).find(m=>norm(m.nama_lengkap)===norm(nama));
+    const residentsByFamily=await supabaseRequest("warga",{query:"select=id,nama_lengkap,nik,keluarga_id,no_kk,hubungan_keluarga,alamat,rt,rw,gang,status_hunian&keluarga_id=eq."+encodeURIComponent(familyId)+"&limit=500"});
+    const residentsByKk=family.no_kk?await supabaseRequest("warga",{query:"select=id,nama_lengkap,nik,keluarga_id,no_kk,hubungan_keluarga,alamat,rt,rw,gang,status_hunian&no_kk=eq."+encodeURIComponent(family.no_kk)+"&limit=500"}):[];
+    const candidates=[...(Array.isArray(residentsByFamily)?residentsByFamily:[]),...(Array.isArray(residentsByKk)?residentsByKk:[])];
+    let warga=candidates.find(w=>norm(w.nama_lengkap)===norm(nama))||null;
+    if(warga&&warga.keluarga_id&&String(warga.keluarga_id)!==familyId)
+      return res.status(409).json({ok:false,message:"Nama kepala keluarga sudah tertaut ke keluarga lain. Periksa No. KK sebelum melanjutkan."});
     if(!warga){
       const inserted=await supabaseRequest("warga",{method:"POST",headers:{Prefer:"return=representation"},body:{
         nama_lengkap:nama,nik:null,no_kk:family.no_kk||null,alamat:family.alamat||"",rt:family.rt||"004",rw:family.rw||"01",
@@ -2311,13 +2315,16 @@ app.post("/api/identitas/keluarga/:id/sync-kepala", requireAdmin, async(req,res)
       warga=Array.isArray(inserted)?inserted[0]:inserted;
       if(!warga?.id)throw new Error("Data Warga kepala keluarga gagal dibuat.");
     }else{
-      await supabaseRequest("warga",{method:"PATCH",query:"id=eq."+encodeURIComponent(String(warga.id)),body:{
-        hubungan_keluarga:"Kepala Keluarga",keluarga_id:Number(familyId),no_kk:family.no_kk||null
+      const updated=await supabaseRequest("warga",{method:"PATCH",query:"id=eq."+encodeURIComponent(String(warga.id)),body:{
+        hubungan_keluarga:"Kepala Keluarga",keluarga_id:Number(familyId),no_kk:family.no_kk||null,
+        alamat:warga.alamat||family.alamat||"",rt:warga.rt||family.rt||"004",rw:warga.rw||family.rw||"01",
+        gang:warga.gang||family.gang||null,status_hunian:warga.status_hunian||family.status_hunian||"Warga Tetap"
       }});
+      warga=Array.isArray(updated)?updated[0]:updated||warga;
     }
     if(member){
-      if(String(member.warga_id||"")!==String(warga.id))
-        await supabaseRequest("anggota_keluarga",{method:"PATCH",query:"id=eq."+encodeURIComponent(String(member.id)),body:{warga_id:warga.id}});
+      if(String(member.warga_id||"")!==String(warga.id)||member.hubungan_keluarga!=="Kepala Keluarga")
+        await supabaseRequest("anggota_keluarga",{method:"PATCH",query:"id=eq."+encodeURIComponent(String(member.id)),body:{warga_id:warga.id,hubungan_keluarga:"Kepala Keluarga"}});
     }else{
       const inserted=await supabaseRequest("anggota_keluarga",{method:"POST",headers:{Prefer:"return=representation"},body:{
         keluarga_id:Number(familyId),nama_lengkap:nama,hubungan_keluarga:"Kepala Keluarga",
@@ -2353,10 +2360,15 @@ app.post("/api/identitas/keluarga-manual", requireAdmin, async(req,res)=>{
     const allowedKtp=["","Sudah KTP sini","Masih KTP luar","Belum punya KTP"];
     const clean=members.map(m=>({nama_lengkap:String(m?.nama_lengkap||"").trim().slice(0,120),hubungan_keluarga:String(m?.hubungan_keluarga||"Lainnya").trim(),tempat_lahir:String(m?.tempat_lahir||"").trim().slice(0,100)||null,tanggal_lahir:String(m?.tanggal_lahir||"").trim()||null,status_ktp:allowedKtp.includes(String(m?.status_ktp||""))?(String(m?.status_ktp||"")||null):null,pekerjaan:allowedJobs.includes(String(m?.pekerjaan||""))?(String(m?.pekerjaan||"")||null):null})).filter(m=>m.nama_lengkap.length>=2&&allowed.includes(m.hubungan_keluarga));
     if(!clean.length||clean.length!==members.length)return res.status(400).json({ok:false,message:"Periksa nama dan hubungan setiap anggota keluarga."});
+    const normNama=v=>String(v||"").normalize("NFKD").toUpperCase().replace(/[^A-Z0-9]/g,"");
+    const kepala=clean.filter(m=>m.hubungan_keluarga==="Kepala Keluarga"&&normNama(m.nama_lengkap)===normNama(kepala_keluarga));
+    if(kepala.length!==1)return res.status(400).json({ok:false,message:"Nama Kepala Keluarga harus dimasukkan tepat satu kali sebagai anggota dengan hubungan 'Kepala Keluarga'."});
     if(clean.some(m=>{const d=new Date(m.tanggal_lahir+"T00:00:00Z");return !m.tempat_lahir||!m.tanggal_lahir||!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(m.tanggal_lahir)||Number.isNaN(d.getTime())||d.toISOString().slice(0,10)!==m.tanggal_lahir||d>new Date();}))
       return res.status(400).json({ok:false,message:"Tempat lahir dan tanggal lahir wajib diisi untuk setiap anggota. Periksa tanggal agar valid dan tidak di masa depan."});
     const found=await supabaseRequest("keluarga",{query:"select=id,no_kk,kepala_keluarga,alamat,rt,rw,gang,status_hunian&no_kk=eq."+encodeURIComponent(no_kk)+"&limit=1"});
     let family=Array.isArray(found)?found[0]:null;
+    if(family?.kepala_keluarga&&normNama(family.kepala_keluarga)!==normNama(kepala_keluarga))
+      return res.status(409).json({ok:false,message:"Nama Kepala Keluarga tidak cocok dengan arsip No. KK yang sudah ada. Periksa kembali sebelum menyimpan."});
     if(family){
       const existingMembers=await supabaseRequest("anggota_keluarga",{query:"select=id&keluarga_id=eq."+encodeURIComponent(String(family.id))+"&limit=1"});
       if(Array.isArray(existingMembers)&&existingMembers.length)
