@@ -23,6 +23,7 @@ test("menghitung warga aktif, KK unik, kontrak, dan warga tanpa KK secara terpis
     wargaMenetap: 1,
     wargaKontrak: 1,
     statusHunianBelumDiisi: 1,
+    statusHunianLainnya: 0,
     belumAdaNik: 1,
     rumah: { total: null, status: "pendataan_diperlukan" }
   });
@@ -35,8 +36,12 @@ test("nomor KK dari Data Warga ikut terhitung bila belum ada di arsip keluarga",
   assert.equal(stats.jumlahKK, 1);
 });
 
-test("status hunian tidak dikenal masuk kelompok belum diisi, bukan kontrak", () => {
-  const stats = buildPopulationStats([{ status_warga: "aktif", status_hunian: "Kos", nik: "1" }]);
+test("status hunian Kos tidak salah dihitung sebagai data kosong", () => {
+  const stats = buildPopulationStats([
+    { status_warga: "aktif", status_hunian: "Kos", nik: "1" },
+    { status_warga: "aktif", status_hunian: null, nik: "2" }
+  ]);
   assert.equal(stats.statusHunianBelumDiisi, 1);
+  assert.equal(stats.statusHunianLainnya, 1);
   assert.equal(stats.wargaKontrak, 0);
 });
