@@ -2521,7 +2521,7 @@ app.post("/api/identitas/:id/anggota-otomatis", requireAdmin, async(req,res)=>{
     const familyMembers=await supabaseRequest("anggota_keluarga",{query:"select=id,warga_id,nama_lengkap,hubungan_keluarga&keluarga_id=eq."+encodeURIComponent(String(doc.keluarga_id))+"&limit=100"});
     const archiveMember=(Array.isArray(familyMembers)?familyMembers:[]).find(row=>
       (row.warga_id&&String(row.warga_id)===String(warga.id))||
-      (String(row.nama_lengkap||"").normalize("NFKD").toUpperCase().replace(/[^A-Z0-9]/g,"")===namaNormal(nama)&&String(row.hubungan_keluarga||"")===relasiAman)
+      (String(row.nama_lengkap||"").normalize("NFKD").toUpperCase().replace(/[^A-Z0-9]/g,"")===String(nama||"").normalize("NFKD").toUpperCase().replace(/[^A-Z0-9]/g,"")&&String(row.hubungan_keluarga||"")===relasiAman)
     );
     const archiveFields={warga_id:warga.id,pekerjaan:warga.pekerjaan||null};
     if(tempatLahir)archiveFields.tempat_lahir=tempatLahir;
