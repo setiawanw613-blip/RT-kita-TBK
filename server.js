@@ -2417,7 +2417,7 @@ app.post("/api/identitas/keluarga-otomatis", requireAdmin, async (req,res) => {
 });
 
 app.post("/api/identitas/keluarga/:id/anggota-kk", requireAdmin, async(req,res)=>{
-  const createdWargaIds=[],createdMemberIds=[];
+  const createdWargaIds=[],createdMemberIds=[],patchedMemberRows=[];
   try{
     const familyId=String(req.params.id||"");
     const members=Array.isArray(req.body?.anggota)?req.body.anggota.slice(0,20):[];
@@ -2456,6 +2456,7 @@ app.post("/api/identitas/keluarga/:id/anggota-kk", requireAdmin, async(req,res)=
       );
       if(sameMember){
         if(!sameMember.warga_id){
+          patchedMemberRows.push({id:String(sameMember.id),body:{warga_id:sameMember.warga_id||null}});
           await supabaseRequest("anggota_keluarga",{method:"PATCH",query:"id=eq."+encodeURIComponent(String(sameMember.id)),body:{warga_id:warga.id}});
           sameMember.warga_id=warga.id;
           linked++;
@@ -2475,8 +2476,11 @@ app.post("/api/identitas/keluarga/:id/anggota-kk", requireAdmin, async(req,res)=
     return res.status(200).json({ok:true,created,linked,duplicates,skipped,message:"Anggota KK disinkronkan ke Data Warga dan Data Keluarga; data baru menunggu verifikasi Ketua RT."});
   }catch(error){
     console.error("CREATE FAMILY MEMBERS FROM KK ERROR:",error);
-    // Compensating rollback: hapus hanya baris yang dibuat oleh request ini.
-    // Baris warga/anggota yang sudah ada tidak disentuh.
+    // Pulihkan tautan lama, lalu hapus hanya baris yang dibuat request ini.
+    for(const row of patchedMemberRows.reverse()){
+      try{await supabaseRequest("anggota_keluarga",{method:"PATCH",query:"id=eq."+encodeURIComponent(row.id),body:row.body});}
+      catch(rollbackError){console.error("ROLLBACK TAUTAN ANGGOTA KK ERROR:",row.id,rollbackError?.message||rollbackError);}
+    }
     for(const id of createdMemberIds.reverse()){
       try{await supabaseRequest("anggota_keluarga",{method:"DELETE",query:"id=eq."+encodeURIComponent(id)});}
       catch(rollbackError){console.error("ROLLBACK ANGGOTA KK ERROR:",id,rollbackError?.message||rollbackError);}
