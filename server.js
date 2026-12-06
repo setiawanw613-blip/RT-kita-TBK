@@ -2289,6 +2289,8 @@ app.post("/api/identitas/keluarga", requireAdmin, async (req, res) => {
 
 
 app.post("/api/identitas/keluarga-manual", requireAdmin, async(req,res)=>{
+  let familyId=null, createdFamily=false, completed=false;
+  const createdArchiveIds=[], createdResidentIds=[];
   try{
     const no_kk=String(req.body?.no_kk||"").replace(/\D/g,"");
     const kepala_keluarga=String(req.body?.kepala_keluarga||"").trim().slice(0,120);
@@ -2307,27 +2309,59 @@ app.post("/api/identitas/keluarga-manual", requireAdmin, async(req,res)=>{
     const allowedKtp=["","Sudah KTP sini","Masih KTP luar","Belum punya KTP"];
     const clean=members.map(m=>({nama_lengkap:String(m?.nama_lengkap||"").trim().slice(0,120),hubungan_keluarga:String(m?.hubungan_keluarga||"Lainnya").trim(),tempat_lahir:String(m?.tempat_lahir||"").trim().slice(0,100)||null,tanggal_lahir:String(m?.tanggal_lahir||"").trim()||null,status_ktp:allowedKtp.includes(String(m?.status_ktp||""))?(String(m?.status_ktp||"")||null):null,pekerjaan:allowedJobs.includes(String(m?.pekerjaan||""))?(String(m?.pekerjaan||"")||null):null})).filter(m=>m.nama_lengkap.length>=2&&allowed.includes(m.hubungan_keluarga));
     if(!clean.length||clean.length!==members.length)return res.status(400).json({ok:false,message:"Periksa nama dan hubungan setiap anggota keluarga."});
-     if(clean.some(m=>{const d=new Date(m.tanggal_lahir+"T00:00:00Z");return !m.tempat_lahir||!m.tanggal_lahir||!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(m.tanggal_lahir)||Number.isNaN(d.getTime())||d.toISOString().slice(0,10)!==m.tanggal_lahir||d>new Date();}))return res.status(400).json({ok:false,message:"Tempat lahir dan tanggal lahir wajib diisi untuk setiap anggota. Periksa tanggal agar valid dan tidak di masa depan."});
-    const found=await supabaseRequest("keluarga",{query:"select=id,no_kk,kepala_keluarga,alamat,rt,rw&no_kk=eq."+encodeURIComponent(no_kk)+"&limit=1"});
+    if(clean.some(m=>{const d=new Date(m.tanggal_lahir+"T00:00:00Z");return !m.tempat_lahir||!m.tanggal_lahir||!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(m.tanggal_lahir)||Number.isNaN(d.getTime())||d.toISOString().slice(0,10)!==m.tanggal_lahir||d>new Date();}))
+      return res.status(400).json({ok:false,message:"Tempat lahir dan tanggal lahir wajib diisi untuk setiap anggota. Periksa tanggal agar valid dan tidak di masa depan."});
+    const found=await supabaseRequest("keluarga",{query:"select=id,no_kk,kepala_keluarga,alamat,rt,rw,gang,status_hunian&no_kk=eq."+encodeURIComponent(no_kk)+"&limit=1"});
     let family=Array.isArray(found)?found[0]:null;
     if(family){
       const existingMembers=await supabaseRequest("anggota_keluarga",{query:"select=id&keluarga_id=eq."+encodeURIComponent(String(family.id))+"&limit=1"});
       if(Array.isArray(existingMembers)&&existingMembers.length)
-        return res.status(409).json({ok:false,message:"Data anggota untuk nomor KK ini sudah pernah dimasukkan. Buka data keluarga untuk menghindari data ganda."});
+        return res.status(409).json({ok:false,message:"Data anggota untuk nomor KK ini sudah pernah dimasukkan. Buka Data Keluarga untuk mengedit data yang sudah ada; sistem tidak membuat data ganda."});
     }else{
-      const inserted=await supabaseRequest("keluarga",{method:"POST",body:{no_kk,kepala_keluarga,alamat,gang:gang||null,status_hunian,rt,rw}});
+      const inserted=await supabaseRequest("keluarga",{method:"POST",headers:{Prefer:"return=representation"},body:{no_kk,kepala_keluarga,alamat,gang:gang||null,status_hunian,rt,rw}});
       family=Array.isArray(inserted)?inserted[0]:inserted;
+      createdFamily=true;
     }
     if(!family?.id)throw new Error("Data keluarga gagal dibuat.");
-    const rows=clean.map(m=>({...m,keluarga_id:Number(family.id),status_verifikasi:"menunggu_verifikasi"}));
-    await supabaseRequest("anggota_keluarga",{method:"POST",body:rows});
-    res.status(201).json({ok:true,family_id:family.id,jumlah_anggota:rows.length,message:"Data KK dan "+rows.length+" anggota berhasil dicatat. Semua anggota menunggu verifikasi; tidak ada akun login yang dibuat."});
+    familyId=String(family.id);
+    const linked=[];
+    for(const member of clean){
+      const memberRows=await supabaseRequest("anggota_keluarga",{method:"POST",headers:{Prefer:"return=representation"},body:{...member,keluarga_id:Number(family.id),status_verifikasi:"menunggu_verifikasi"}});
+      const archiveMember=Array.isArray(memberRows)?memberRows[0]:memberRows;
+      if(!archiveMember?.id)throw new Error("Anggota KK gagal disimpan ke arsip.");
+      createdArchiveIds.push(String(archiveMember.id));
+      const existingResidentRows=await supabaseRequest("warga",{query:"select=id,keluarga_id,nama_lengkap&keluarga_id=eq."+encodeURIComponent(familyId)+"&nama_lengkap=eq."+encodeURIComponent(member.nama_lengkap)+"&hubungan_keluarga=eq."+encodeURIComponent(member.hubungan_keluarga)+"&limit=1"});
+      let resident=Array.isArray(existingResidentRows)?existingResidentRows[0]:null;
+      if(!resident){
+        const residentInsert=await supabaseRequest("warga",{method:"POST",headers:{Prefer:"return=representation"},body:{nama_lengkap:member.nama_lengkap,no_kk:family.no_kk||no_kk,alamat:family.alamat||alamat,rt:family.rt||rt,rw:family.rw||rw,gang:family.gang||gang||null,status_hunian:family.status_hunian||status_hunian,keluarga_id:Number(family.id),hubungan_keluarga:member.hubungan_keluarga,tempat_lahir:member.tempat_lahir,tanggal_lahir:member.tanggal_lahir,pekerjaan:member.pekerjaan,status_ktp:member.status_ktp,status_warga:"menunggu_verifikasi"}});
+        resident=Array.isArray(residentInsert)?residentInsert[0]:residentInsert;
+        if(resident?.id)createdResidentIds.push(String(resident.id));
+      }
+      if(!resident?.id)throw new Error("Catatan Data Warga gagal dibuat untuk anggota KK.");
+      const linkedArchive=await supabaseRequest("anggota_keluarga",{method:"PATCH",query:"id=eq."+encodeURIComponent(String(archiveMember.id)),headers:{Prefer:"return=representation"},body:{warga_id:resident.id}});
+      if(Array.isArray(linkedArchive)&&!linkedArchive.length)throw new Error("Tautan Arsip KK ke Data Warga gagal disimpan.");
+      linked.push(resident.id);
+    }
+    completed=true;
+    return res.status(201).json({ok:true,family_id:family.id,jumlah_anggota:clean.length,jumlah_warga_terhubung:linked.length,message:"Arsip KK, Data Warga, dan Data Keluarga berhasil disinkronkan. Semua anggota menunggu verifikasi; tidak ada akun login atau peran pengurus yang dibuat."});
   }catch(error){
     console.error("MANUAL FAMILY ENTRY ERROR:",error);
-    res.status(500).json({ok:false,message:"Data KK belum berhasil disimpan. Pastikan migrasi anggota_keluarga sudah diterapkan."});
+    // Compensating rollback: hapus hanya baris yang dibuat oleh permintaan ini.
+    let rollbackOk=true;
+    if(!completed){
+      for(const id of createdArchiveIds.reverse()){
+        try{await supabaseRequest("anggota_keluarga",{method:"DELETE",query:"id=eq."+encodeURIComponent(id)});}catch(e){rollbackOk=false;console.error("ROLLBACK ARSIP KK ERROR:",e);}
+      }
+      for(const id of createdResidentIds.reverse()){
+        try{await supabaseRequest("warga",{method:"DELETE",query:"id=eq."+encodeURIComponent(id)});}catch(e){rollbackOk=false;console.error("ROLLBACK DATA WARGA ERROR:",e);}
+      }
+      if(createdFamily&&familyId){
+        try{await supabaseRequest("keluarga",{method:"DELETE",query:"id=eq."+encodeURIComponent(familyId)});}catch(e){rollbackOk=false;console.error("ROLLBACK KELUARGA ERROR:",e);}
+      }
+    }
+    return res.status(500).json({ok:false,rollback_ok:rollbackOk,message:rollbackOk?"Penyimpanan gagal dan perubahan parsial dari proses ini sudah dibatalkan. Silakan periksa data lalu ulangi.":"Penyimpanan gagal dan pembatalan otomatis belum tuntas. Jangan ulangi input; perlu pemeriksaan pengurus."});
   }
 });
-
 
 app.patch("/api/identitas/keluarga/:id", requireAdmin, async(req,res)=>{
   try{
@@ -2383,6 +2417,7 @@ app.post("/api/identitas/keluarga-otomatis", requireAdmin, async (req,res) => {
 });
 
 app.post("/api/identitas/keluarga/:id/anggota-kk", requireAdmin, async(req,res)=>{
+  const createdWargaIds=[],createdMemberIds=[],patchedMemberRows=[];
   try{
     const familyId=String(req.params.id||"");
     const members=Array.isArray(req.body?.anggota)?req.body.anggota.slice(0,20):[];
@@ -2390,32 +2425,76 @@ app.post("/api/identitas/keluarga/:id/anggota-kk", requireAdmin, async(req,res)=
     const families=await supabaseRequest("keluarga",{query:"select=id,no_kk,alamat,rt,rw,gang,status_hunian&id=eq."+encodeURIComponent(familyId)+"&limit=1"});
     const family=Array.isArray(families)?families[0]:null;
     if(!family)return res.status(404).json({ok:false,message:"Data keluarga tidak ditemukan."});
-    let created=0,duplicates=0,skipped=0;
+    let created=0,duplicates=0,skipped=0,linked=0;
+    const normal=s=>String(s||"").normalize("NFKD").toUpperCase().replace(/[^A-Z0-9]/g,"");
+    const memberRows=await supabaseRequest("anggota_keluarga",{query:"select=id,warga_id,nama_lengkap,hubungan_keluarga&keluarga_id=eq."+encodeURIComponent(familyId)+"&limit=100"});
+    const knownMembers=Array.isArray(memberRows)?memberRows:[];
     for(const member of members){
       const nik=String(member?.nik||"").replace(/\D/g,"");
       const nama=String(member?.nama_lengkap||"").trim().slice(0,120);
       const hubungan=String(member?.hubungan_keluarga||"Lainnya").trim();
       const jk=String(member?.jenis_kelamin||"");
-      if(!/^\d{16}$/.test(nik)||nama.length<3||!["Kepala Keluarga","Istri","Suami","Anak","Orang Tua","Lainnya"].includes(hubungan)|| (jk&&!["Laki-laki","Perempuan"].includes(jk))){skipped++;continue;}
-      const existing=await supabaseRequest("warga",{query:"select=id,keluarga_id&nik=eq."+encodeURIComponent(nik)+"&limit=1"});
-      const warga=Array.isArray(existing)?existing[0]:null;
-      if(warga){if(String(warga.keluarga_id)!==familyId)duplicates++;else skipped++;continue;}
-      await supabaseRequest("warga",{method:"POST",body:{
-        nik,nama_lengkap:nama,no_kk:family.no_kk,jenis_kelamin:jk||null,
-        alamat:family.alamat||"",rt:family.rt||"004",rw:family.rw||"01",
-        gang:family.gang||null,status_hunian:family.status_hunian||"Warga Tetap",
-        hubungan_keluarga:hubungan,keluarga_id:Number(familyId),status_warga:"menunggu_verifikasi"
-      }});
-      created++;
+      if(!/^\d{16}$/.test(nik)||nama.length<3||!["Kepala Keluarga","Istri","Suami","Anak","Orang Tua","Lainnya"].includes(hubungan)||(jk&&!["Laki-laki","Perempuan"].includes(jk))){skipped++;continue;}
+      const existing=await supabaseRequest("warga",{query:"select=id,keluarga_id,nama_lengkap,nik&nik=eq."+encodeURIComponent(nik)+"&limit=1"});
+      let warga=Array.isArray(existing)?existing[0]:null;
+      if(warga&&String(warga.keluarga_id)!==familyId){duplicates++;continue;}
+      if(!warga){
+        const inserted=await supabaseRequest("warga",{method:"POST",headers:{Prefer:"return=representation"},body:{
+          nik,nama_lengkap:nama,no_kk:family.no_kk,jenis_kelamin:jk||null,
+          alamat:family.alamat||"",rt:family.rt||"004",rw:family.rw||"01",
+          gang:family.gang||null,status_hunian:family.status_hunian||"Warga Tetap",
+          hubungan_keluarga:hubungan,keluarga_id:Number(familyId),status_warga:"menunggu_verifikasi"
+        }});
+        warga=Array.isArray(inserted)?inserted[0]:inserted;
+        if(!warga?.id)throw new Error("Data warga tidak mengembalikan ID setelah disimpan.");
+        createdWargaIds.push(String(warga.id));
+        created++;
+      }
+      const sameMember=knownMembers.find(row=>
+        (row.warga_id&&String(row.warga_id)===String(warga.id))||
+        (normal(row.nama_lengkap)===normal(nama)&&String(row.hubungan_keluarga||"")===hubungan)
+      );
+      if(sameMember){
+        if(!sameMember.warga_id){
+          patchedMemberRows.push({id:String(sameMember.id),body:{warga_id:sameMember.warga_id||null}});
+          await supabaseRequest("anggota_keluarga",{method:"PATCH",query:"id=eq."+encodeURIComponent(String(sameMember.id)),body:{warga_id:warga.id}});
+          sameMember.warga_id=warga.id;
+          linked++;
+        }else skipped++;
+      }else{
+        const insertedMember=await supabaseRequest("anggota_keluarga",{method:"POST",headers:{Prefer:"return=representation"},body:{
+          keluarga_id:Number(familyId),nama_lengkap:nama,hubungan_keluarga:hubungan,
+          warga_id:warga.id,status_verifikasi:"menunggu_verifikasi"
+        }});
+        const newMember=Array.isArray(insertedMember)?insertedMember[0]:insertedMember;
+        if(!newMember?.id)throw new Error("Data anggota keluarga gagal disimpan.");
+        createdMemberIds.push(String(newMember.id));
+        knownMembers.push(newMember);
+        linked++;
+      }
     }
-    res.status(200).json({ok:true,created,duplicates,skipped,message:"Anggota yang terbaca dari KK dicatat dan menunggu verifikasi Ketua RT."});
+    return res.status(200).json({ok:true,created,linked,duplicates,skipped,message:"Anggota KK disinkronkan ke Data Warga dan Data Keluarga; data baru menunggu verifikasi Ketua RT."});
   }catch(error){
     console.error("CREATE FAMILY MEMBERS FROM KK ERROR:",error);
-    res.status(500).json({ok:false,message:"Gagal mencatat anggota dari KK. Arsip KK tetap tersimpan."});
+    // Pulihkan tautan lama, lalu hapus hanya baris yang dibuat request ini.
+    for(const row of patchedMemberRows.reverse()){
+      try{await supabaseRequest("anggota_keluarga",{method:"PATCH",query:"id=eq."+encodeURIComponent(row.id),body:row.body});}
+      catch(rollbackError){console.error("ROLLBACK TAUTAN ANGGOTA KK ERROR:",row.id,rollbackError?.message||rollbackError);}
+    }
+    for(const id of createdMemberIds.reverse()){
+      try{await supabaseRequest("anggota_keluarga",{method:"DELETE",query:"id=eq."+encodeURIComponent(id)});}
+      catch(rollbackError){console.error("ROLLBACK ANGGOTA KK ERROR:",id,rollbackError?.message||rollbackError);}
+    }
+    for(const id of createdWargaIds.reverse()){
+      try{await supabaseRequest("warga",{method:"DELETE",query:"id=eq."+encodeURIComponent(id)});}
+      catch(rollbackError){console.error("ROLLBACK WARGA KK ERROR:",id,rollbackError?.message||rollbackError);}
+    }
+    return res.status(500).json({ok:false,message:"Sinkronisasi anggota KK gagal. Sistem membatalkan data baru dari proses ini; arsip asli tetap tersimpan. Jika pembatalan database gagal, perlu pemeriksaan admin."});
   }
 });
 
 app.post("/api/identitas/:id/anggota-otomatis", requireAdmin, async(req,res)=>{
+  let createdWargaId=null,createdMemberId=null,updatedArchiveSnapshot=null;
   try{
     const docId=String(req.params.id||"");
     const nama=String(req.body?.nama_lengkap||"").trim().slice(0,120);
@@ -2442,11 +2521,11 @@ app.post("/api/identitas/:id/anggota-otomatis", requireAdmin, async(req,res)=>{
       return res.status(409).json({ok:false,message:"Foto KTP ini sudah tertaut ke anggota lain. Periksa arsip sebelum mengubahnya."});
     if(warga&&String(warga.keluarga_id)!==String(doc.keluarga_id))
       return res.status(409).json({ok:false,message:"NIK sudah terdaftar pada keluarga lain. Dokumen disimpan tetapi tidak dibuat sebagai warga ganda."});
+    const namaNormal=s=>String(s||"").normalize("NFKD").toUpperCase().replace(/[^A-Z0-9]/g,"");
+    const relasiAman=family.kepala_keluarga&&namaNormal(nama)===namaNormal(family.kepala_keluarga)
+      ? "Kepala Keluarga"
+      : (["Istri","Suami","Anak","Orang Tua","Lainnya"].includes(hubungan)?hubungan:"Lainnya");
     if(!warga){
-      const namaNormal=s=>String(s||"").normalize("NFKD").toUpperCase().replace(/[^A-Z0-9]/g,"");
-      const relasiAman=family.kepala_keluarga&&namaNormal(nama)===namaNormal(family.kepala_keluarga)
-        ? "Kepala Keluarga"
-        : (["Istri","Suami","Anak","Orang Tua","Lainnya","Anggota Keluarga"].includes(hubungan)?hubungan:"Anggota Keluarga");
       const inserted=await supabaseRequest("warga",{method:"POST",body:{
         nama_lengkap:nama,nik,no_kk:family.no_kk,jenis_kelamin:jenisKelamin||null,
         tempat_lahir:tempatLahir||null,tanggal_lahir:tanggalLahir||null,
@@ -2456,12 +2535,48 @@ app.post("/api/identitas/:id/anggota-otomatis", requireAdmin, async(req,res)=>{
         status_warga:"menunggu_verifikasi"
       }});
       warga=Array.isArray(inserted)?inserted[0]:inserted;
+      if(!warga?.id)throw new Error("Data warga hasil OCR tidak mengembalikan ID.");
+      createdWargaId=String(warga.id);
+    }
+    const familyMembers=await supabaseRequest("anggota_keluarga",{query:"select=id,warga_id,nama_lengkap,hubungan_keluarga&keluarga_id=eq."+encodeURIComponent(String(doc.keluarga_id))+"&limit=100"});
+    const archiveMember=(Array.isArray(familyMembers)?familyMembers:[]).find(row=>
+      (row.warga_id&&String(row.warga_id)===String(warga.id))||
+      (String(row.nama_lengkap||"").normalize("NFKD").toUpperCase().replace(/[^A-Z0-9]/g,"")===String(nama||"").normalize("NFKD").toUpperCase().replace(/[^A-Z0-9]/g,"")&&String(row.hubungan_keluarga||"")===relasiAman)
+    );
+    const archiveFields={warga_id:warga.id,pekerjaan:warga.pekerjaan||null};
+    if(tempatLahir)archiveFields.tempat_lahir=tempatLahir;
+    if(tanggalLahir)archiveFields.tanggal_lahir=tanggalLahir;
+    if(archiveMember){
+      updatedArchiveSnapshot={id:String(archiveMember.id),body:{warga_id:archiveMember.warga_id??null,pekerjaan:archiveMember.pekerjaan??null,tempat_lahir:archiveMember.tempat_lahir??null,tanggal_lahir:archiveMember.tanggal_lahir??null}};
+      await supabaseRequest("anggota_keluarga",{method:"PATCH",query:"id=eq."+encodeURIComponent(String(archiveMember.id)),body:archiveFields});
+    }else{
+      const insertedArchive=await supabaseRequest("anggota_keluarga",{method:"POST",body:{
+        keluarga_id:Number(doc.keluarga_id),nama_lengkap:nama,hubungan_keluarga:relasiAman,
+        status_verifikasi:"menunggu_verifikasi",...archiveFields
+      }});
+      const archiveRow=Array.isArray(insertedArchive)?insertedArchive[0]:insertedArchive;
+      if(!archiveRow?.id)throw new Error("Arsip anggota KTP tidak mengembalikan ID.");
+      createdMemberId=String(archiveRow.id);
     }
     await supabaseRequest("dokumen_identitas",{method:"PATCH",query:"id=eq."+encodeURIComponent(docId),body:{warga_id:warga.id}});
     res.status(200).json({ok:true,created:true,message:"Data anggota keluarga dibuat otomatis dari KTP dan menunggu pemeriksaan Ketua RT.",warga:{id:warga.id,nama_lengkap:warga.nama_lengkap,nik:warga.nik}});
   }catch(error){
     console.error("AUTO REGISTER KTP ERROR:",error);
-    res.status(500).json({ok:false,message:"Gagal mencatat data KTP otomatis. Dokumen asli tetap tersimpan."});
+    // Pulihkan anggota arsip lama jika proses gagal setelah memperbaruinya.
+    if(updatedArchiveSnapshot){
+      try{await supabaseRequest("anggota_keluarga",{method:"PATCH",query:"id=eq."+encodeURIComponent(updatedArchiveSnapshot.id),body:updatedArchiveSnapshot.body});}
+      catch(rollbackError){console.error("ROLLBACK PEMBARUAN ARSIP KTP ERROR:",rollbackError?.message||rollbackError);}
+    }
+    // Hapus hanya data baru milik proses ini; data warga/arsip yang sudah ada aman.
+    if(createdMemberId){
+      try{await supabaseRequest("anggota_keluarga",{method:"DELETE",query:"id=eq."+encodeURIComponent(createdMemberId)});}
+      catch(rollbackError){console.error("ROLLBACK ARSIP KTP ERROR:",rollbackError?.message||rollbackError);}
+    }
+    if(createdWargaId){
+      try{await supabaseRequest("warga",{method:"DELETE",query:"id=eq."+encodeURIComponent(createdWargaId)});}
+      catch(rollbackError){console.error("ROLLBACK WARGA KTP ERROR:",rollbackError?.message||rollbackError);}
+    }
+    res.status(500).json({ok:false,message:"Pencatatan KTP gagal. Data baru dari proses ini dibatalkan; foto KTP tetap tersimpan. Jika pembatalan database gagal, perlu pemeriksaan admin."});
   }
 });
 
