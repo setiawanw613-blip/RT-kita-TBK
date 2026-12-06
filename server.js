@@ -2518,6 +2518,22 @@ app.post("/api/identitas/:id/anggota-otomatis", requireAdmin, async(req,res)=>{
       }});
       warga=Array.isArray(inserted)?inserted[0]:inserted;
     }
+    const familyMembers=await supabaseRequest("anggota_keluarga",{query:"select=id,warga_id,nama_lengkap,hubungan_keluarga&keluarga_id=eq."+encodeURIComponent(String(doc.keluarga_id))+"&limit=100"});
+    const archiveMember=(Array.isArray(familyMembers)?familyMembers:[]).find(row=>
+      (row.warga_id&&String(row.warga_id)===String(warga.id))||
+      (String(row.nama_lengkap||"").normalize("NFKD").toUpperCase().replace(/[^A-Z0-9]/g,"")===namaNormal(nama)&&String(row.hubungan_keluarga||"")===relasiAman)
+    );
+    const archiveFields={warga_id:warga.id,pekerjaan:warga.pekerjaan||null};
+    if(tempatLahir)archiveFields.tempat_lahir=tempatLahir;
+    if(tanggalLahir)archiveFields.tanggal_lahir=tanggalLahir;
+    if(archiveMember){
+      await supabaseRequest("anggota_keluarga",{method:"PATCH",query:"id=eq."+encodeURIComponent(String(archiveMember.id)),body:archiveFields});
+    }else{
+      await supabaseRequest("anggota_keluarga",{method:"POST",body:{
+        keluarga_id:Number(doc.keluarga_id),nama_lengkap:nama,hubungan_keluarga:relasiAman,
+        status_verifikasi:"menunggu_verifikasi",...archiveFields
+      }});
+    }
     await supabaseRequest("dokumen_identitas",{method:"PATCH",query:"id=eq."+encodeURIComponent(docId),body:{warga_id:warga.id}});
     res.status(200).json({ok:true,created:true,message:"Data anggota keluarga dibuat otomatis dari KTP dan menunggu pemeriksaan Ketua RT.",warga:{id:warga.id,nama_lengkap:warga.nama_lengkap,nik:warga.nik}});
   }catch(error){
