@@ -2561,6 +2561,12 @@ app.post("/api/identitas/:id/anggota-otomatis", requireAdmin, async(req,res)=>{
     if(!family)return res.status(404).json({ok:false,message:"Data keluarga hasil pembacaan KK tidak ditemukan."});
     const existing=await supabaseRequest("warga",{query:"select=id,keluarga_id,nama_lengkap,nik&nik=eq."+encodeURIComponent(nik)+"&limit=1"});
     let warga=Array.isArray(existing)?existing[0]:null;
+    // Tautkan KTP ke kepala keluarga yang lebih dulu dibuat dari Arsip KK tanpa NIK.
+    const namaNormal=s=>String(s||"").normalize("NFKD").toUpperCase().replace(/[^A-Z0-9]/g,"");
+    if(!warga){
+      const familyResidents=await supabaseRequest("warga",{query:"select=id,keluarga_id,nama_lengkap,nik&keluarga_id=eq."+encodeURIComponent(String(doc.keluarga_id))+"&limit=500"});
+      warga=(Array.isArray(familyResidents)?familyResidents:[]).find(row=>namaNormal(row.nama_lengkap)===namaNormal(nama))||null;
+    }
     if(doc.warga_id&&(!warga||String(warga.id)!==String(doc.warga_id)))
       return res.status(409).json({ok:false,message:"Foto KTP ini sudah tertaut ke anggota lain. Periksa arsip sebelum mengubahnya."});
     if(warga&&String(warga.keluarga_id)!==String(doc.keluarga_id))
@@ -2581,6 +2587,13 @@ app.post("/api/identitas/:id/anggota-otomatis", requireAdmin, async(req,res)=>{
       warga=Array.isArray(inserted)?inserted[0]:inserted;
       if(!warga?.id)throw new Error("Data warga hasil OCR tidak mengembalikan ID.");
       createdWargaId=String(warga.id);
+    }else if(!warga.nik){
+      const updated=await supabaseRequest("warga",{method:"PATCH",query:"id=eq."+encodeURIComponent(String(warga.id)),headers:{Prefer:"return=representation"},body:{
+        nik,nama_lengkap:nama,jenis_kelamin:jenisKelamin||null,
+        tempat_lahir:tempatLahir||null,tanggal_lahir:tanggalLahir||null,
+        hubungan_keluarga:relasiAman,keluarga_id:doc.keluarga_id,no_kk:family.no_kk||null
+      }});
+      warga=Array.isArray(updated)?updated[0]:updated||warga;
     }
     const familyMembers=await supabaseRequest("anggota_keluarga",{query:"select=id,warga_id,nama_lengkap,hubungan_keluarga&keluarga_id=eq."+encodeURIComponent(String(doc.keluarga_id))+"&limit=100"});
     const archiveMember=(Array.isArray(familyMembers)?familyMembers:[]).find(row=>
