@@ -1453,7 +1453,8 @@ async function statistikKependudukan(){
     const notes=[];
     notes.push(`${Number(d.jumlahKK)||0} KK unik tercatat. Angka ini dihitung dari No. KK unik, bukan jumlah anggota keluarga.`);
     if(Number(d.wargaTanpaKK)>0) notes.push(`${Number(d.wargaTanpaKK)} warga aktif belum memiliki No. KK. Lengkapi melalui Data Warga/Arsip KK.`);
-    if(Number(d.statusHunianBelumDiisi)>0) notes.push(`${Number(d.statusHunianBelumDiisi)} warga belum memiliki status hunian yang dikenali. Lengkapi melalui menu Data Warga.`);
+    if(Number(d.statusHunianBelumDiisi)>0) notes.push(`${Number(d.statusHunianBelumDiisi)} warga belum mengisi status hunian. Lengkapi melalui menu Data Warga.`);
+    if(Number(d.statusHunianLainnya)>0) notes.push(`${Number(d.statusHunianLainnya)} warga memiliki status hunian lain seperti Menumpang, Kos, atau Lainnya.`);
     if(Number(d.belumAdaNik)>0) notes.push(`${Number(d.belumAdaNik)} warga belum memiliki NIK tercatat. Periksa dokumen identitasnya.`);
     if(!notes.length) notes.push("Status hunian dan NIK seluruh warga aktif sudah terisi pada data yang tercatat.");
     const noteTarget=document.getElementById("populationNotes");
