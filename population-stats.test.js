@@ -23,6 +23,7 @@ test("menghitung warga aktif, KK unik, kontrak, dan warga tanpa KK secara terpis
     wargaMenetap: 1,
     wargaKontrak: 1,
     statusHunianBelumDiisi: 1,
+    statusHunianLainnya: 0,
     belumAdaNik: 1,
     rumah: { total: null, status: "pendataan_diperlukan" }
   });
