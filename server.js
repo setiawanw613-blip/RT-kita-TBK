@@ -2417,6 +2417,7 @@ app.post("/api/identitas/keluarga-otomatis", requireAdmin, async (req,res) => {
 });
 
 app.post("/api/identitas/keluarga/:id/anggota-kk", requireAdmin, async(req,res)=>{
+  const createdWargaIds=[],createdMemberIds=[];
   try{
     const familyId=String(req.params.id||"");
     const members=Array.isArray(req.body?.anggota)?req.body.anggota.slice(0,20):[];
@@ -2425,7 +2426,6 @@ app.post("/api/identitas/keluarga/:id/anggota-kk", requireAdmin, async(req,res)=
     const family=Array.isArray(families)?families[0]:null;
     if(!family)return res.status(404).json({ok:false,message:"Data keluarga tidak ditemukan."});
     let created=0,duplicates=0,skipped=0,linked=0;
-    const createdWargaIds=[],createdMemberIds=[];
     const normal=s=>String(s||"").normalize("NFKD").toUpperCase().replace(/[^A-Z0-9]/g,"");
     const memberRows=await supabaseRequest("anggota_keluarga",{query:"select=id,warga_id,nama_lengkap,hubungan_keluarga&keluarga_id=eq."+encodeURIComponent(familyId)+"&limit=100"});
     const knownMembers=Array.isArray(memberRows)?memberRows:[];
