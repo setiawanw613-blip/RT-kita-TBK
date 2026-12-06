@@ -2571,7 +2571,7 @@ app.post("/api/identitas/:id/anggota-otomatis", requireAdmin, async(req,res)=>{
       return res.status(409).json({ok:false,message:"Foto KTP ini sudah tertaut ke anggota lain. Periksa arsip sebelum mengubahnya."});
     if(warga&&String(warga.keluarga_id)!==String(doc.keluarga_id))
       return res.status(409).json({ok:false,message:"NIK sudah terdaftar pada keluarga lain. Dokumen disimpan tetapi tidak dibuat sebagai warga ganda."});
-    const namaNormal=s=>String(s||"").normalize("NFKD").toUpperCase().replace(/[^A-Z0-9]/g,"");
+
     const relasiAman=family.kepala_keluarga&&namaNormal(nama)===namaNormal(family.kepala_keluarga)
       ? "Kepala Keluarga"
       : (["Istri","Suami","Anak","Orang Tua","Lainnya"].includes(hubungan)?hubungan:"Lainnya");
