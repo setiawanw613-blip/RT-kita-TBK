@@ -4808,7 +4808,7 @@ function wargaHome(){
     </div>
     `,false);
 }
-function unduhTandaTerimaAdmin(id){ if(!/^\\d+$/.test(String(id||""))){alert("ID tidak valid.");return;} window.location.href="/api/iuran/"+encodeURIComponent(id)+"/receipt.pdf"; }
+function unduhTandaTerimaAdmin(id){ if(!/^\d+$/.test(String(id||""))){alert("ID tidak valid.");return;} window.location.href="/api/iuran/"+encodeURIComponent(id)+"/receipt.pdf"; }
 
 async function iuranAdmin(filter = "all"){
   try{
@@ -4918,7 +4918,7 @@ async function simpanIuranManualNonAplikasi(){
   finally{if(button){button.disabled=false;button.textContent="✓ Uang Diterima & Simpan";}}
 }
 
-function unduhTandaTerimaManual(id){ if(!/^\\d+$/.test(String(id||""))){alert("ID tidak valid.");return;} window.location.href="/api/iuran/manual/"+encodeURIComponent(id)+"/receipt.pdf"; }
+function unduhTandaTerimaManual(id){ if(!/^\d+$/.test(String(id||""))){alert("ID tidak valid.");return;} window.location.href="/api/iuran/manual/"+encodeURIComponent(id)+"/receipt.pdf"; }
 
 async function riwayatIuranManual(){
   try{
@@ -5074,7 +5074,7 @@ async function bayarIuran(){
 
 
 function unduhBuktiIuranPDF(id){
-  if(!/^\\d+$/.test(String(id||""))){
+  if(!/^\d+$/.test(String(id||""))){
     alert("ID iuran tidak valid.");
     return;
   }
