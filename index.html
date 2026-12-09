@@ -1040,7 +1040,7 @@ async function submitRegisterWarga(){
   const alamat=String(alamatInput.value||"").trim();
   const no_hp=String(hpInput.value||"").trim();
   const password=passwordInput.value;
-  const dibantuKetuaRT=["admin","bendahara","sekretaris"].includes(currentUser?.role);
+  const dibantuKetuaRT=currentUser?.role==="admin";
 
   if(nama_lengkap.length<3){
     alert("Masukkan nama lengkap sesuai KTP.");
@@ -4813,7 +4813,7 @@ function unduhTandaTerimaAdmin(id){ if(!/^\d+$/.test(String(id||""))){alert("ID 
 async function iuranAdmin(filter = "all"){
   try{
     if(filter === "ketua_gang_tunai"){
-      if(currentUser?.role !== "admin"){ throw new Error("Menu ini khusus Ketua RT."); }
+      if(!["admin","bendahara","sekretaris"].includes(currentUser?.role)){ throw new Error("Menu ini khusus pengurus RT."); }
       const receipts=await api("/api/iuran/penerimaan-ketua-gang");
       const rows=Array.isArray(receipts)?receipts:[];
       let html='<div class="card"><h2>💵 Penerimaan Tunai Ketua Gang</h2><p class="muted">Riwayat penerimaan yang dicatat Ketua Gang sendiri maupun dicatat Ketua RT atas nama Ketua Gang. Pembayaran yang diterima otomatis melunasi iuran dan membukukan Keamanan Rp15.000, Sampah Rp12.000, serta Kas RT Rp8.000.</p><button class="btn" style="width:100%" onclick="formCatatPenerimaanKetuaGang()">+ Catat atas Nama Ketua Gang</button></div>';
