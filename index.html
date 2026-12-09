@@ -5525,6 +5525,30 @@ async function kasWarga(){
     </div>
 
     <div class="card" style="padding:12px;margin-bottom:10px">
+      <h3 style="font-size:15px;margin:0 0 8px">📥 Export Laporan Kas RT</h3>
+      <p class="muted" style="font-size:12px">Unduh salinan laporan untuk dibaca. Export tidak memberi hak untuk mengubah transaksi.</p>
+      <label>Jenis transaksi</label>
+      <select id="cashTypeFilter">
+        <option value="">Semua transaksi</option>
+        <option value="masuk">Pemasukan</option>
+        <option value="keluar">Pengeluaran</option>
+      </select>
+      <label>Kategori</label>
+      <select id="cashCategoryFilter">
+        <option value="">Semua kategori</option>
+        <option value="Iuran Warga">Iuran Warga</option>
+        <option value="Keamanan">Keamanan</option>
+        <option value="Sampah">Sampah</option>
+        <option value="Kas RT">Kas RT</option>
+        <option value="Kegiatan RT">Kegiatan RT</option>
+        <option value="Sarana/Prasarana">Sarana/Prasarana</option>
+        <option value="Pemasukan Lainnya">Pemasukan Lainnya</option>
+        <option value="Pengeluaran">Pengeluaran</option>
+      </select>
+      <button class="btn secondary" style="width:100%;margin-top:10px" onclick="exportCash()">📥 Export Kas RT ke Excel</button>
+    </div>
+
+    <div class="card" style="padding:12px;margin-bottom:10px">
       <h3 style="font-size:15px;margin:0 0 8px">📜 Riwayat Transaksi</h3>
       <div class="muted" style="margin-bottom:12px">Pilih transaksi untuk melihat detailnya.</div>
       <div id="kasRiwayat">Memuat...</div>
