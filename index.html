@@ -4881,7 +4881,9 @@ function togglePenerimaanManualRT(){
   if(count)count.style.display=collective?"block":"none";
   if(warga)warga.required=!manual&&!collective;
   const manualBox=document.getElementById("rtPenerimaanManual");
+  const collectiveBox=document.getElementById("rtPenerimaanKolektif");
   if(manualBox&&collective)manualBox.checked=false;
+  if(collectiveBox&&manual)collectiveBox.checked=false;
 }
 async function formCatatPenerimaanKetuaGang(){
   try{
