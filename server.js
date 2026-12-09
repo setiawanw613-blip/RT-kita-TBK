@@ -5216,7 +5216,7 @@ app.get("/api/my-iuran/:id/receipt.pdf", requireWarga, async (req, res) => {
       ["Nama warga", warga.nama_lengkap || "Warga"],
       ["Bulan iuran", bulan],
       ["Jumlah diterima", "Rp" + Number(row.total_amount || 35000).toLocaleString("id-ID")],
-      ["Rincian iuran", "Keamanan Rp15.000 | Sampah Rp15.000 | Kas RT Rp5.000"],
+      ["Rincian iuran", "Keamanan Rp15.000 | Sampah Rp12.000 | Kas RT Rp8.000"],
       ["Metode pembayaran", jalur],
       ["Status", "LUNAS"],
       ["Tanggal pembayaran", tanggal]
@@ -5343,7 +5343,7 @@ app.get("/api/iuran/daftar-warga", requireIuranStaff, async (req, res) => {
 });
 
 /* DAFTAR KETUA GANG AKTIF — KHUSUS KETUA RT */
-app.get("/api/iuran/daftar-ketua-gang", requireAdmin, async (req, res) => {
+app.get("/api/iuran/daftar-ketua-gang", requireIuranStaff, async (req, res) => {
   try {
     const rows = await supabaseRequest("petugas_rt", {
       query: "select=id,nama_lengkap,gang,warga_id&role=eq.ketua_gang&status=eq.aktif&order=nama_lengkap.asc&limit=300"
@@ -5362,7 +5362,7 @@ app.get("/api/iuran/daftar-ketua-gang", requireAdmin, async (req, res) => {
 });
 
 /* RIWAYAT PENERIMAAN TUNAI ATAS NAMA KETUA GANG — KHUSUS KETUA RT */
-app.get("/api/iuran/penerimaan-ketua-gang", requireAdmin, async (req, res) => {
+app.get("/api/iuran/penerimaan-ketua-gang", requireIuranStaff, async (req, res) => {
   try {
     const rows = await supabaseRequest("penerimaan_tunai_ketua_gang", {
       query: "select=id,warga_id,keluarga_id,nama_warga,gang,alamat,bulan,total_amount,status,petugas_id,petugas_nama,dicatat_oleh_nama,dicatat_oleh_role,diterima_at,disetorkan_at&order=created_at.desc&limit=300"
