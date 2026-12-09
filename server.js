@@ -5337,8 +5337,8 @@ app.get("/api/iuran", requireFinance, async (req, res) => {
 /* PENAGIHAN IURAN TUNAI DOOR TO DOOR — KETUA RT, BENDAHARA, SEKRETARIS */
 app.get("/api/iuran/daftar-warga", requireIuranStaff, async (req, res) => {
   try {
-    const rows = await supabaseRequest("warga", { query: "select=id,nama_lengkap,alamat,gang,keluarga_id,status_warga&order=nama_lengkap.asc&limit=1000" });
-    return res.json((Array.isArray(rows) ? rows : []).filter(w => String(w.status_warga || "Aktif").toLowerCase() === "aktif").map(w => ({ id:w.id, nama_lengkap:w.nama_lengkap||"", alamat:w.alamat||"", gang:w.gang||"", keluarga_id:w.keluarga_id||null })));
+    const rows = await supabaseRequest("warga", { query: "select=id,nama_lengkap,alamat,gang,keluarga_id,no_kk,status_warga&order=nama_lengkap.asc&limit=1000" });
+    return res.json((Array.isArray(rows) ? rows : []).filter(w => String(w.status_warga || "Aktif").toLowerCase() === "aktif").map(w => ({ id:w.id, nama_lengkap:w.nama_lengkap||"", alamat:w.alamat||"", gang:w.gang||"", keluarga_id:w.keluarga_id||null, no_kk:w.no_kk||"" })));
   } catch (error) { console.error("DAFTAR WARGA PENAGIHAN ERROR:", error?.message || error); return res.status(500).json({ok:false,message:"Gagal memuat daftar warga untuk penagihan."}); }
 });
 
