@@ -5246,7 +5246,7 @@ app.get("/api/my-iuran/:id/receipt.pdf", requireWarga, async (req, res) => {
       ["Nama warga", warga.nama_lengkap || "Warga"],
       ["Bulan iuran", bulan],
       ["Jumlah diterima", "Rp" + Number(row.total_amount || 35000).toLocaleString("id-ID")],
-      ["Rincian iuran", "Keamanan Rp15.000 | Sampah Rp12.000 | Kas RT Rp8.000"],
+      ["Rincian iuran", "Keamanan Rp15.000 | Sampah Rp15.000 | Kas RT Rp5.000"],
       ["Metode pembayaran", jalur],
       ["Status", "LUNAS"],
       ["Tanggal pembayaran", tanggal]
@@ -5370,6 +5370,156 @@ app.get("/api/iuran/daftar-warga", requireIuranStaff, async (req, res) => {
     const rows = await supabaseRequest("warga", { query: "select=id,nama_lengkap,alamat,gang,keluarga_id,status_warga&order=nama_lengkap.asc&limit=1000" });
     return res.json((Array.isArray(rows) ? rows : []).filter(w => String(w.status_warga || "Aktif").toLowerCase() === "aktif").map(w => ({ id:w.id, nama_lengkap:w.nama_lengkap||"", alamat:w.alamat||"", gang:w.gang||"", keluarga_id:w.keluarga_id||null })));
   } catch (error) { console.error("DAFTAR WARGA PENAGIHAN ERROR:", error?.message || error); return res.status(500).json({ok:false,message:"Gagal memuat daftar warga untuk penagihan."}); }
+});
+
+/* DAFTAR KETUA GANG AKTIF — KHUSUS KETUA RT */
+app.get("/api/iuran/daftar-ketua-gang", requireAdmin, async (req, res) => {
+  try {
+    const rows = await supabaseRequest("petugas_rt", {
+      query: "select=id,nama_lengkap,gang,warga_id&role=eq.ketua_gang&status=eq.aktif&order=nama_lengkap.asc&limit=300"
+    });
+    return res.json((Array.isArray(rows) ? rows : [])
+      .filter(row => Number.isSafeInteger(Number(row.id)) && Number(row.id) > 0 && String(row.gang || "").trim())
+      .map(row => ({
+        id: Number(row.id),
+        nama_lengkap: String(row.nama_lengkap || "Ketua Gang"),
+        gang: String(row.gang || "").trim()
+      })));
+  } catch (error) {
+    console.error("DAFTAR KETUA GANG IURAN ERROR:", error?.message || error);
+    return res.status(500).json({ok:false,message:"Gagal memuat daftar Ketua Gang aktif."});
+  }
+});
+
+/* RIWAYAT PENERIMAAN TUNAI ATAS NAMA KETUA GANG — KHUSUS KETUA RT */
+app.get("/api/iuran/penerimaan-ketua-gang", requireAdmin, async (req, res) => {
+  try {
+    const rows = await supabaseRequest("penerimaan_tunai_ketua_gang", {
+      query: "select=id,warga_id,keluarga_id,nama_warga,gang,alamat,bulan,total_amount,status,petugas_id,petugas_nama,dicatat_oleh_nama,dicatat_oleh_role,diterima_at,disetorkan_at&order=created_at.desc&limit=300"
+    });
+    return res.json(Array.isArray(rows) ? rows : []);
+  } catch (error) {
+    console.error("RIWAYAT PENERIMAAN KETUA GANG OLEH RT ERROR:", error?.message || error);
+    return res.status(500).json({ok:false,message:"Gagal memuat riwayat penerimaan Ketua Gang."});
+  }
+});
+
+/* KETUA RT MENCATAT PENERIMAAN TUNAI ATAS NAMA KETUA GANG */
+app.post("/api/iuran/penerimaan-ketua-gang", requireAdmin, async (req, res) => {
+  try {
+    const ketuaGangId = String(req.body?.ketua_gang_id || "").trim();
+    const wargaId = String(req.body?.warga_id || "").trim();
+    const bulanInput = String(req.body?.bulan || "").trim();
+    const confirmed = req.body?.uang_diterima === true;
+
+    if (!/^\d+$/.test(ketuaGangId) || !/^\d+$/.test(wargaId) ||
+        !isValidIuranMonth(bulanInput) || !confirmed) {
+      return res.status(400).json({ok:false,message:"Pilih Ketua Gang, warga, bulan, dan konfirmasi penerimaan uang tunai."});
+    }
+
+    const [staffRows, wargaRows] = await Promise.all([
+      supabaseRequest("petugas_rt", {
+        query: "select=id,nama_lengkap,gang,role,status&warga_id=not.is.null&id=eq." +
+          encodeURIComponent(ketuaGangId) + "&limit=1"
+      }),
+      supabaseRequest("warga", {
+        query: "select=id,nama_lengkap,alamat,gang,keluarga_id,status_warga&id=eq." +
+          encodeURIComponent(wargaId) + "&limit=1"
+      })
+    ]);
+    const ketuaGang = Array.isArray(staffRows) ? staffRows[0] : null;
+    const warga = Array.isArray(wargaRows) ? wargaRows[0] : null;
+
+    if (!ketuaGang || ketuaGang.role !== "ketua_gang" || ketuaGang.status !== "aktif" ||
+        !String(ketuaGang.gang || "").trim()) {
+      return res.status(404).json({ok:false,message:"Ketua Gang aktif tidak ditemukan atau wilayah tugas belum ditetapkan."});
+    }
+    const gang = String(ketuaGang.gang).trim();
+    if (!warga || String(warga.status_warga || "").toLowerCase() !== "aktif") {
+      return res.status(404).json({ok:false,message:"Warga aktif tidak ditemukan."});
+    }
+    if (String(warga.gang || "").trim().toLowerCase() !== gang.toLowerCase()) {
+      return res.status(403).json({ok:false,message:"Warga bukan bagian dari wilayah Ketua Gang yang dipilih."});
+    }
+
+    const bulan = bulanInput + "-01";
+    const keluargaId = warga.keluarga_id ? String(warga.keluarga_id) : null;
+    const scope = keluargaId
+      ? "&keluarga_id=eq." + encodeURIComponent(keluargaId)
+      : "&warga_id=eq." + encodeURIComponent(wargaId);
+
+    const [iuranRows, receiptRows] = await Promise.all([
+      supabaseRequest("iuran_warga", {
+        query: "select=id,status,jalur_pembayaran,bukti_transfer,bulan" + scope +
+          "&bulan=eq." + encodeURIComponent(bulan) + "&limit=1"
+      }),
+      supabaseRequest("penerimaan_tunai_ketua_gang", {
+        query: "select=id,status" + scope + "&bulan=eq." + encodeURIComponent(bulan) + "&limit=1"
+      })
+    ]);
+    if (Array.isArray(iuranRows) && iuranRows.length) {
+      const existing = iuranRows[0];
+      return res.status(409).json({
+        ok:false,
+        message: existing.status === "lunas"
+          ? "Iuran periode ini sudah lunas. Jangan catat pembayaran kedua."
+          : "Sudah ada pengajuan atau transaksi iuran untuk periode ini. Minta Bendahara memeriksa sebelum mencatat penerimaan tunai."
+      });
+    }
+    if (Array.isArray(receiptRows) && receiptRows.length) {
+      return res.status(409).json({ok:false,message:"Penerimaan untuk keluarga dan bulan tersebut sudah tercatat. Periksa riwayat sebelum mencoba lagi."});
+    }
+
+    const pencatatNama = String(req.session.adminUser || req.session.nama ||
+      req.session.username || "Ketua RT").trim().slice(0,120);
+    const pencatatId = /^\d+$/.test(String(req.session.id || "")) ? Number(req.session.id) : null;
+    const petugasNama = String(ketuaGang.nama_lengkap || "Ketua Gang").trim().slice(0,120);
+
+    const saved = await supabaseRequest("penerimaan_tunai_ketua_gang", {
+      method:"POST",
+      body:{
+        warga_id:Number(warga.id),
+        keluarga_id:keluargaId,
+        nama_warga:warga.nama_lengkap,
+        gang,
+        alamat:warga.alamat || "",
+        bulan,
+        total_amount:35000,
+        status:"diterima",
+        petugas_id:Number(ketuaGang.id),
+        petugas_nama:petugasNama,
+        dicatat_oleh_id:pencatatId,
+        dicatat_oleh_nama:pencatatNama,
+        dicatat_oleh_role:"admin"
+      },
+      prefer:"return=representation"
+    });
+    const row = Array.isArray(saved) ? saved[0] : saved;
+    if (!row?.id) throw new Error("Catatan penerimaan Ketua Gang tidak berhasil disimpan.");
+
+    return res.status(201).json({
+      ok:true,
+      message:"Penerimaan tunai berhasil dicatat atas nama Ketua Gang. Catatan belum melunasi iuran dan belum menambah Kas RT.",
+      data:{
+        id:row.id,
+        nama_warga:row.nama_warga,
+        gang:row.gang,
+        alamat:row.alamat || "",
+        bulan:bulanInput,
+        total_amount:35000,
+        status:row.status,
+        petugas_nama:row.petugas_nama,
+        dicatat_oleh_nama:pencatatNama,
+        diterima_at:row.diterima_at
+      }
+    });
+  } catch (error) {
+    if (getSupabaseErrorCode(error) === "23505") {
+      return res.status(409).json({ok:false,message:"Penerimaan keluarga untuk bulan tersebut sudah tercatat. Muat ulang riwayat sebelum mencoba lagi."});
+    }
+    console.error("PENCATATAN PENERIMAAN KETUA GANG OLEH RT ERROR:", error?.message || error);
+    return res.status(500).json({ok:false,message:"Gagal mencatat penerimaan Ketua Gang. Periksa riwayat sebelum mencoba ulang."});
+  }
 });
 
 app.post("/api/iuran/terima-tunai", requireIuranStaff, async (req, res) => {
