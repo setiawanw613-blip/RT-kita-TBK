@@ -5119,7 +5119,7 @@ async function iuranWarga(){
           <b>🔒 Pembayaran iuran dikunci sementara</b>
           <p style="margin:8px 0 0">Pembayaran bulanan melalui QRIS maupun pengajuan pembayaran aplikasi sedang dinonaktifkan sementara. Kami menunggu kesiapan rekening RT dan aktivasi Midtrans agar pencatatan pembayaran warga tidak rancu.</p>
         </div>
-        <p class="muted">Iuran per bulan tetap Rp35.000: Keamanan Rp15.000, Sampah Rp15.000, dan Kas RT Rp5.000.</p>
+        <p class="muted">Iuran per bulan tetap Rp35.000: Keamanan Rp15.000, Sampah Rp12.000, dan Kas RT Rp8.000.</p>
         <p class="muted">Untuk pembayaran tunai, silakan hubungi petugas RT. Riwayat pembayaran yang sudah tercatat tetap tersimpan.</p>
       </div>
       <div class="card"><h3>Riwayat Iuran Anda</h3>${riwayat || "<p>Belum ada riwayat pembayaran.</p>"}</div>
@@ -5186,7 +5186,7 @@ transaksi_kedaluwarsa: record?.transaksi_kedaluwarsa === true
         <div style="background:#eef5ff;padding:14px;border-radius:12px">
           <b>Iuran per bulan: ${rupiah(total)}</b>
           <div class="muted" style="font-size:13px;margin-top:5px">
-            Keamanan Rp15.000 + Sampah Rp15.000 + Kas RT Rp5.000
+            Keamanan Rp15.000 + Sampah Rp12.000 + Kas RT Rp8.000
           </div>
         </div>
       </div>
