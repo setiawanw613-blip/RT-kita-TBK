@@ -3630,7 +3630,7 @@ async function cash(){
         box.innerHTML = `
           <div style="font-size:12px;font-weight:800;color:#166534">👨‍👩‍👧‍👦 REKAP WARGA SUDAH BAYAR · ${esc(periodeLabel)}</div>
           <div style="font-size:28px;font-weight:900;color:#166534;margin:4px 0">${Number(rekap.total_lunas_bulan_ini||0).toLocaleString("id-ID")} KK</div>
-          <div style="font-size:12px;color:#475569">Individual: ${Number(rekap.lunas_individual_bulan_ini||0).toLocaleString("id-ID")} KK · Kolektif: ${Number(rekap.lunas_kolektif_bulan_ini||0).toLocaleString("id-ID")} KK</div>
+          <div style="font-size:12px;color:#475569">Aplikasi/QRIS: ${Number(rekap.lunas_individual_bulan_ini||0).toLocaleString("id-ID")} KK · Manual pengurus: ${Number(rekap.lunas_manual_bulan_ini||0).toLocaleString("id-ID")} KK · Kolektif: ${Number(rekap.lunas_kolektif_bulan_ini||0).toLocaleString("id-ID")} KK</div>
           <div style="display:flex;justify-content:space-between;gap:8px;padding-top:8px;font-size:12px"><span>Menunggu verifikasi</span><b>${Number(rekap.menunggu_verifikasi_bulan_ini||0).toLocaleString("id-ID")} KK</b></div>
           <div style="display:flex;justify-content:space-between;gap:8px;padding-top:5px;font-size:12px"><span>Akumulasi KK-bulan lunas</span><b>${Number(rekap.total_kk_bulan_lunas_riwayat||0).toLocaleString("id-ID")}</b></div>
           <p class="muted" style="font-size:10px;line-height:1.4;margin:8px 0 0">Warga non-aplikasi ikut dihitung jika dicatat pengurus. Akumulasi riwayat adalah KK-bulan, bukan KK unik.</p>`;
@@ -5591,7 +5591,7 @@ async function kasWarga(){
           <div style="background:#ecfdf5;border:1px solid #bbf7d0;padding:13px;border-radius:12px">
             <div class="muted" style="font-size:12px">KK sudah bayar periode ${esc(periodeLabel)}</div>
             <div style="font-size:30px;font-weight:900;color:#166534;margin:4px 0">${Number(rekap.total_lunas_bulan_ini||0).toLocaleString("id-ID")} KK</div>
-            <div style="font-size:12px;color:#475569">Pembayaran per KK: ${Number(rekap.lunas_individual_bulan_ini||0).toLocaleString("id-ID")} KK · Setoran kolektif: ${Number(rekap.lunas_kolektif_bulan_ini||0).toLocaleString("id-ID")} KK</div>
+            <div style="font-size:12px;color:#475569">Aplikasi/QRIS: ${Number(rekap.lunas_individual_bulan_ini||0).toLocaleString("id-ID")} KK · Dicatat manual pengurus: ${Number(rekap.lunas_manual_bulan_ini||0).toLocaleString("id-ID")} KK · Setoran kolektif: ${Number(rekap.lunas_kolektif_bulan_ini||0).toLocaleString("id-ID")} KK</div>
           </div>
           <div style="display:flex;justify-content:space-between;gap:8px;padding:10px 2px 4px;font-size:13px"><span>Menunggu verifikasi</span><b>${Number(rekap.menunggu_verifikasi_bulan_ini||0).toLocaleString("id-ID")} KK</b></div>
           <div style="display:flex;justify-content:space-between;gap:8px;padding:6px 2px;font-size:13px"><span>Total KK-bulan lunas sepanjang riwayat</span><b>${Number(rekap.total_kk_bulan_lunas_riwayat||0).toLocaleString("id-ID")}</b></div>
