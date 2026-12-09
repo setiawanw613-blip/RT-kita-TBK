@@ -766,6 +766,32 @@ function getToken(req) {
   }
 }
 
+function buatTokenTautanBuktiKas(id, expiresAt) {
+  const secret = process.env.SESSION_SECRET;
+  if (typeof secret !== "string" || Buffer.byteLength(secret, "utf8") < 32) {
+    throw new Error("SESSION_SECRET belum dikonfigurasi");
+  }
+  return crypto.createHmac("sha256", secret)
+    .update(`cash-proof:${String(id)}:${String(expiresAt)}`)
+    .digest("hex");
+}
+
+function validasiTokenTautanBuktiKas(id, expiresAt, token) {
+  if (!/^\\d+$/.test(String(id)) ||
+      !Number.isSafeInteger(expiresAt) ||
+      expiresAt <= Date.now() ||
+      expiresAt > Date.now() + 7 * 24 * 60 * 60 * 1000 + 60 * 1000 ||
+      typeof token !== "string" ||
+      !/^[a-f0-9]{64}$/i.test(token)) return false;
+  try {
+    const expected = Buffer.from(buatTokenTautanBuktiKas(id, expiresAt), "hex");
+    const actual = Buffer.from(token, "hex");
+    return actual.length === expected.length && crypto.timingSafeEqual(actual, expected);
+  } catch {
+    return false;
+  }
+}
+
 function createSessionToken(session) {
   return createSignedSessionToken(session, process.env.SESSION_SECRET);
 }
@@ -3492,6 +3518,66 @@ app.get("/api/cash/proof/:id", requireLogin, async (req, res) => {
   }
 });
 
+/* TAUTAN SEMENTARA FOTO BUKTI KAS - BERLAKU 7 HARI */
+app.get("/api/cash/proof-link/:id", async (req, res) => {
+  try {
+    const id = String(req.params.id || "");
+    const expiresAt = Number(req.query.expires);
+    const token = String(req.query.token || "");
+
+    if (!validasiTokenTautanBuktiKas(id, expiresAt, token)) {
+      return res.status(410).type("text").send("Tautan foto tidak valid atau sudah kedaluwarsa. Silakan export ulang Excel dari aplikasi RT TBK.");
+    }
+
+    const data = await supabaseRequest("kas_rt", {
+      query: "select=id,jenis,bukti_path" +
+        `&id=eq.${encodeURIComponent(id)}&limit=1`
+    });
+    const row = Array.isArray(data) ? data[0] : null;
+    if (!row || !row.bukti_path || row.jenis !== "keluar") {
+      return res.status(404).type("text").send("Bukti pengeluaran tidak ditemukan.");
+    }
+
+    const filePath = String(row.bukti_path);
+    if (!/^\\d+-bukti\\.(jpg|png|webp)$/.test(filePath)) {
+      return res.status(400).type("text").send("Lokasi bukti tidak valid.");
+    }
+
+    const storageResponse = await fetch(
+      `${SUPABASE_URL}/storage/v1/object/bukti-pengeluaran/${encodeURIComponent(filePath)}`,
+      {
+        headers: {
+          apikey: SUPABASE_KEY,
+          Authorization: `Bearer ${SUPABASE_KEY}`
+        }
+      }
+    );
+    if (!storageResponse.ok) {
+      console.error("CASH PROOF LINK STORAGE ERROR:", storageResponse.status);
+      return res.status(502).type("text").send("Foto bukti belum dapat diambil. Silakan coba kembali.");
+    }
+
+    const bytes = Buffer.from(await storageResponse.arrayBuffer());
+    if (!bytes.length || bytes.length > 5 * 1024 * 1024) {
+      return res.status(502).type("text").send("Ukuran foto bukti tidak valid.");
+    }
+
+    const mime = filePath.endsWith(".jpg") ? "image/jpeg"
+      : filePath.endsWith(".png") ? "image/png" : "image/webp";
+    res.setHeader("Content-Type", mime);
+    res.setHeader("Content-Length", String(bytes.length));
+    res.setHeader("Content-Disposition", `inline; filename="bukti-kas-${id}.${filePath.split(".").pop()}"`);
+    res.setHeader("Cache-Control", "private, no-store, no-cache, must-revalidate, max-age=0");
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("Referrer-Policy", "no-referrer");
+    return res.send(bytes);
+  } catch (error) {
+    console.error("CASH PROOF LINK ERROR:", error);
+    return res.status(500).type("text").send("Gagal membuka foto bukti pengeluaran.");
+  }
+});
+
+
 /* TAMBAH TRANSAKSI KAS - KETUA RT */
 app.post("/api/cash", requireFinance, async (req, res) => {
   try {
@@ -3734,6 +3820,9 @@ app.get("/api/cash/export", requireFinance, async (req, res) => {
       "Kas RT": 0
     };
 
+    // Satu masa berlaku 7 hari untuk seluruh tautan pada file export ini.
+    const proofLinkExpiresAt = Date.now() + 7 * 24 * 60 * 60 * 1000;
+
     const csvRows = rows.map((row, index) => {
       const jumlah = Number(row.jumlah) || 0;
       const jenis = String(row.jenis || "").toLowerCase();
@@ -3762,7 +3851,7 @@ app.get("/api/cash/export", requireFinance, async (req, res) => {
         keteranganKasRapi(row, infoIuranExport.get(iuranIdDariKeterangan(row.keterangan))),
         jumlah,
         row.bukti_path && jenis.includes("keluar")
-          ? `https://rt-kita-tbk.vercel.app/api/cash/proof/${encodeURIComponent(row.id)}`
+          ? `https://rt-kita-tbk.vercel.app/api/cash/proof-link/${encodeURIComponent(row.id)}?expires=${proofLinkExpiresAt}&token=${buatTokenTautanBuktiKas(row.id, proofLinkExpiresAt)}`
           : "",
         row.created_at || ""
       ];
@@ -3783,9 +3872,8 @@ app.get("/api/cash/export", requireFinance, async (req, res) => {
       ["Dana Kas RT", "", "", "", "", "", saldoKategori["Kas RT"]]
     ];
 
-  // Kolom tautan foto adalah formula HYPERLINK yang dibentuk dari URL
-  // aplikasi sendiri (bukan input pengguna), sehingga Excel menampilkan
-  // teks "Buka Foto" yang dapat diklik. URL tetap dilindungi sesi login.
+  // Tautan bukti pada Excel memakai token bertanda tangan yang kedaluwarsa
+  // 7 hari. Token hanya berlaku untuk satu ID transaksi pengeluaran.
   const csvHyperlinkCell = url => {
     if (!url) return '""';
     const formula = `=HYPERLINK("${String(url).replace(/"/g, '""')}","📷 Buka Foto")`;
