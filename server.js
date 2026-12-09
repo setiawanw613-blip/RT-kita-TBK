@@ -3365,15 +3365,17 @@ app.patch("/api/my-data", requireWarga, async (req, res) => {
 /* REKAP KK PEMBAYARAN UNTUK HALAMAN KAS PENGURUS */
 app.get("/api/kas/rekap-pembayaran", requireFinance, async (req, res) => {
   try {
-    const [iuranData, kolektifData] = await Promise.all([
+    const [iuranData, kolektifData, manualData] = await Promise.all([
       supabaseRequest("iuran_warga", { query: "select=warga_id,keluarga_id,bulan,status&order=bulan.desc&limit=10000" }),
-      supabaseRequest("penerimaan_tunai_ketua_gang", { query: "select=bulan,status,jumlah_kk,jenis_penerimaan&jenis_penerimaan=eq.kolektif&order=bulan.desc&limit=5000" })
+      supabaseRequest("penerimaan_tunai_ketua_gang", { query: "select=bulan,status,jumlah_kk,jenis_penerimaan&jenis_penerimaan=eq.kolektif&order=bulan.desc&limit=5000" }),
+      supabaseRequest("iuran_warga_manual", { query: "select=id,linked_warga_id,bulan,status&order=bulan.desc&limit=10000" })
     ]);
     const iuranRows = Array.isArray(iuranData) ? iuranData : [];
     const kolektifRows = Array.isArray(kolektifData) ? kolektifData : [];
+    const manualRows = Array.isArray(manualData) ? manualData : [];
     const periodeIni = new Intl.DateTimeFormat("en-CA", { timeZone:"Asia/Jakarta", year:"numeric", month:"2-digit" }).format(new Date());
     const keyKK = row => String(row.keluarga_id || row.warga_id || "").trim();
-    const lunasPeriode = new Set(), pendingPeriode = new Set(), lunasPerBulan = new Map();
+    const lunasPeriode = new Set(), manualPeriode = new Set(), pendingPeriode = new Set(), lunasPerBulan = new Map();
     for (const row of iuranRows) {
       const bulan = String(row.bulan || "").slice(0,7), key = keyKK(row);
       if (!bulan || !key) continue;
@@ -3383,6 +3385,16 @@ app.get("/api/kas/rekap-pembayaran", requireFinance, async (req, res) => {
         if (bulan === periodeIni) lunasPeriode.add(key);
       } else if (bulan === periodeIni && ["menunggu_verifikasi","pending","menunggu_pembayaran"].includes(String(row.status||"").toLowerCase())) pendingPeriode.add(key);
     }
+    // Pembayaran manual yang sudah diterima petugas juga dihitung lunas.
+    const manualStatuses = new Set(["diterima_manual","terhubung_ke_data_warga"]);
+    for (const row of manualRows) {
+      const bulan=String(row.bulan||"").slice(0,7);
+      if (!bulan || !manualStatuses.has(String(row.status||"").toLowerCase())) continue;
+      const key=String(row.linked_warga_id || "manual:"+row.id);
+      if (bulan===periodeIni) manualPeriode.add(key);
+      if (!lunasPerBulan.has(bulan)) lunasPerBulan.set(bulan,new Set());
+      lunasPerBulan.get(bulan).add("manual:"+key);
+    }
     let kolektifPeriode=0, kolektifRiwayat=0;
     for (const row of kolektifRows) {
       if (row.status !== "disetorkan") continue;
@@ -3391,7 +3403,7 @@ app.get("/api/kas/rekap-pembayaran", requireFinance, async (req, res) => {
       kolektifRiwayat+=jumlah;
     }
     const lunasRiwayat=[...lunasPerBulan.values()].reduce((n,set)=>n+set.size,0);
-    return res.json({periode:periodeIni,lunas_individual_bulan_ini:lunasPeriode.size,lunas_kolektif_bulan_ini:kolektifPeriode,total_lunas_bulan_ini:lunasPeriode.size+kolektifPeriode,menunggu_verifikasi_bulan_ini:pendingPeriode.size,total_kk_bulan_lunas_riwayat:lunasRiwayat+kolektifRiwayat});
+    return res.json({periode:periodeIni,lunas_individual_bulan_ini:lunasPeriode.size,lunas_manual_bulan_ini:manualPeriode.size,lunas_kolektif_bulan_ini:kolektifPeriode,total_lunas_bulan_ini:lunasPeriode.size+manualPeriode.size+kolektifPeriode,menunggu_verifikasi_bulan_ini:pendingPeriode.size,total_kk_bulan_lunas_riwayat:lunasRiwayat+kolektifRiwayat});
   } catch(error) {
     console.error("REKAP KK PEMBAYARAN PENGURUS ERROR:",error?.message||error);
     return res.status(500).json({ok:false,message:"Gagal memuat rekap pembayaran warga."});
@@ -3970,15 +3982,17 @@ app.get("/api/cash/export", requireCashExportAccess, async (req, res) => {
 /* REKAP KK PEMBAYARAN — termasuk pencatatan manual dan setoran kolektif gang */
 app.get("/api/kas-warga/rekap-pembayaran", requireWarga, async (req, res) => {
   try {
-    const [iuranData, kolektifData] = await Promise.all([
+    const [iuranData, kolektifData, manualData] = await Promise.all([
       supabaseRequest("iuran_warga", { query: "select=warga_id,keluarga_id,bulan,status&order=bulan.desc&limit=10000" }),
-      supabaseRequest("penerimaan_tunai_ketua_gang", { query: "select=bulan,status,jumlah_kk,jenis_penerimaan&jenis_penerimaan=eq.kolektif&order=bulan.desc&limit=5000" })
+      supabaseRequest("penerimaan_tunai_ketua_gang", { query: "select=bulan,status,jumlah_kk,jenis_penerimaan&jenis_penerimaan=eq.kolektif&order=bulan.desc&limit=5000" }),
+      supabaseRequest("iuran_warga_manual", { query: "select=id,linked_warga_id,bulan,status&order=bulan.desc&limit=10000" })
     ]);
     const iuranRows = Array.isArray(iuranData) ? iuranData : [];
     const kolektifRows = Array.isArray(kolektifData) ? kolektifData : [];
+    const manualRows = Array.isArray(manualData) ? manualData : [];
     const periodeIni = new Intl.DateTimeFormat("en-CA", { timeZone:"Asia/Jakarta", year:"numeric", month:"2-digit" }).format(new Date());
     const keyKK = row => String(row.keluarga_id || row.warga_id || "").trim();
-    const lunasPeriode = new Set(), pendingPeriode = new Set(), lunasPerBulan = new Map();
+    const lunasPeriode = new Set(), manualPeriode = new Set(), pendingPeriode = new Set(), lunasPerBulan = new Map();
     for (const row of iuranRows) {
       const bulan = String(row.bulan || "").slice(0,7), key = keyKK(row);
       if (!bulan || !key) continue;
@@ -3988,6 +4002,16 @@ app.get("/api/kas-warga/rekap-pembayaran", requireWarga, async (req, res) => {
         if (bulan === periodeIni) lunasPeriode.add(key);
       } else if (bulan === periodeIni && ["menunggu_verifikasi","pending","menunggu_pembayaran"].includes(String(row.status||"").toLowerCase())) pendingPeriode.add(key);
     }
+    // Pembayaran manual yang sudah diterima petugas juga dihitung lunas.
+    const manualStatuses = new Set(["diterima_manual","terhubung_ke_data_warga"]);
+    for (const row of manualRows) {
+      const bulan=String(row.bulan||"").slice(0,7);
+      if (!bulan || !manualStatuses.has(String(row.status||"").toLowerCase())) continue;
+      const key=String(row.linked_warga_id || "manual:"+row.id);
+      if (bulan===periodeIni) manualPeriode.add(key);
+      if (!lunasPerBulan.has(bulan)) lunasPerBulan.set(bulan,new Set());
+      lunasPerBulan.get(bulan).add("manual:"+key);
+    }
     let kolektifPeriode=0, kolektifRiwayat=0;
     for (const row of kolektifRows) {
       if (row.status !== "disetorkan") continue;
@@ -3996,7 +4020,7 @@ app.get("/api/kas-warga/rekap-pembayaran", requireWarga, async (req, res) => {
       kolektifRiwayat+=jumlah;
     }
     const lunasRiwayat=[...lunasPerBulan.values()].reduce((n,set)=>n+set.size,0);
-    return res.json({periode:periodeIni,lunas_individual_bulan_ini:lunasPeriode.size,lunas_kolektif_bulan_ini:kolektifPeriode,total_lunas_bulan_ini:lunasPeriode.size+kolektifPeriode,menunggu_verifikasi_bulan_ini:pendingPeriode.size,total_kk_bulan_lunas_riwayat:lunasRiwayat+kolektifRiwayat});
+    return res.json({periode:periodeIni,lunas_individual_bulan_ini:lunasPeriode.size,lunas_manual_bulan_ini:manualPeriode.size,lunas_kolektif_bulan_ini:kolektifPeriode,total_lunas_bulan_ini:lunasPeriode.size+manualPeriode.size+kolektifPeriode,menunggu_verifikasi_bulan_ini:pendingPeriode.size,total_kk_bulan_lunas_riwayat:lunasRiwayat+kolektifRiwayat});
   } catch(error) {
     console.error("REKAP KK PEMBAYARAN ERROR:",error?.message||error);
     return res.status(500).json({ok:false,message:"Gagal memuat rekap pembayaran warga."});
