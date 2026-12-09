@@ -5080,7 +5080,7 @@ function unduhBuktiIuranPDF(id){
 function cetakBuktiIuranPrint(id){
   // Android WebView tidak menyediakan window.print(); unduh PDF agar dapat
   // dibuka lalu dicetak melalui aplikasi pembaca PDF perangkat.
-  const isAndroidWebView = /Android/i.test(navigator.userAgent) && /; wv\\)/i.test(navigator.userAgent);
+  const isAndroidWebView = /Android/i.test(navigator.userAgent) && /; wv\)/i.test(navigator.userAgent);
   if(isAndroidWebView){
     unduhBuktiIuranPDF(id);
     return;
