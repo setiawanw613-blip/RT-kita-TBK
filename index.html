@@ -5507,10 +5507,10 @@ async function kasWarga(){
     <div class="card" style="padding:12px;margin-bottom:10px">
       <div class="muted" style="font-size:11px">Taman Bali Kahuripan</div>
       <h2 style="font-size:17px;margin:4px 0">💰 Transparansi Kas RT</h2>
-      <div style="background:linear-gradient(135deg,#1267c9,#0752a5);color:white;padding:11px 12px;border-radius:11px;margin-top:8px">
-        <div style="font-size:12px;line-height:1.25">Saldo Kas RT</div>
-        <div id="kasSaldoBesar" style="font-size:clamp(19px,5vw,25px);font-weight:800;margin:4px 0;line-height:1.2;overflow-wrap:anywhere">Memuat...</div>
-        <div style="font-size:11px;opacity:.9">Kas RT untuk kegiatan warga</div>
+      <div style="background:linear-gradient(135deg,#123b2a 0%,#176b45 100%);color:#fff;padding:20px 18px;border-radius:18px;margin-top:10px;box-shadow:0 8px 22px rgba(20,83,45,.16);overflow:hidden">
+        <div style="font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;opacity:.92">🏘️ Saldo Kas RT 004</div>
+        <div id="kasSaldoBesar" style="font-size:clamp(29px,7vw,40px);font-weight:900;letter-spacing:-.04em;margin:9px 0;line-height:1.15;overflow-wrap:anywhere">Memuat...</div>
+        <div style="font-size:11px;line-height:1.5;opacity:.9">Dana khusus kategori Kas RT · Tidak termasuk dana keamanan dan sampah</div>
       </div>
     </div>
 
@@ -5554,15 +5554,16 @@ async function kasWarga(){
       else kategori[kat].masuk += jumlah;
     });
 
-    const saldo = masuk - keluar;
+    const saldoKasRT = (kategori["Kas RT"]?.masuk || 0) - (kategori["Kas RT"]?.keluar || 0);
 
-    document.getElementById("kasSaldoBesar").textContent = rupiah(saldo);
+    document.getElementById("kasSaldoBesar").textContent = rupiah(saldoKasRT);
 
     document.getElementById("kasRingkasan").innerHTML = `
-      <div class="row" style="padding:6px 0;font-size:13px"><b>Saldo Awal</b><span>${rupiah(0)}</span></div>
-      <div class="row" style="padding:6px 0;font-size:13px"><b>💵 Total Pemasukan</b><span style="color:#16834a">${rupiah(masuk)}</span></div>
-      <div class="row" style="padding:6px 0;font-size:13px"><b>💸 Total Pengeluaran</b><span style="color:#c62828">${rupiah(keluar)}</span></div>
-      <div class="row" style="padding:6px 0;font-size:13px"><b>💰 Saldo Akhir</b><span style="color:#1267c9;font-weight:800">${rupiah(saldo)}</span></div>
+      <div class="row" style="padding:8px 0;font-size:13px"><b>💵 Total Pemasukan</b><span style="color:#16834a;font-weight:700">${rupiah(masuk)}</span></div>
+      <div class="row" style="padding:8px 0;font-size:13px"><b>💸 Total Pengeluaran</b><span style="color:#c62828;font-weight:700">${rupiah(keluar)}</span></div>
+      <div style="background:#f1f5f9;border:1px solid #cbd5e1;color:#475569;padding:10px 12px;border-radius:10px;margin-top:8px;font-size:11px;line-height:1.5">
+        Total pemasukan dan pengeluaran mencakup beberapa jenis dana. Saldo Kas RT di atas hanya menghitung kategori Kas RT.
+      </div>
     `;
 
    
