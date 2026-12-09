@@ -24,7 +24,7 @@ DECLARE
   v_warga public.warga%ROWTYPE;
   v_iuran public.iuran_warga%ROWTYPE;
   v_receipt public.penerimaan_tunai_ketua_gang%ROWTYPE;
-  v_keluarga_id text;
+  v_keluarga_id public.warga.keluarga_id%TYPE;
 BEGIN
   IF p_warga_id IS NULL OR p_warga_id <= 0
      OR p_petugas_id IS NULL OR p_petugas_id <= 0
@@ -41,15 +41,15 @@ BEGIN
     RAISE EXCEPTION 'Warga aktif tidak ditemukan' USING ERRCODE = 'P0002';
   END IF;
 
-  v_keluarga_id := NULLIF(v_warga.keluarga_id::text,'');
+  v_keluarga_id := v_warga.keluarga_id;
   PERFORM pg_advisory_xact_lock(hashtextextended(
-    coalesce(v_keluarga_id, 'warga:' || p_warga_id::text) || ':' || p_bulan::text, 0
+    coalesce(v_keluarga_id::text, 'warga:' || p_warga_id::text) || ':' || p_bulan::text, 0
   ));
 
   IF EXISTS (
     SELECT 1 FROM public.iuran_warga iw
     WHERE iw.bulan = p_bulan
-      AND ((v_keluarga_id IS NOT NULL AND iw.keluarga_id::text = v_keluarga_id)
+      AND ((v_keluarga_id IS NOT NULL AND iw.keluarga_id::text = v_keluarga_id::text)
         OR (v_keluarga_id IS NULL AND iw.warga_id = p_warga_id))
   ) THEN
     RAISE EXCEPTION 'Iuran keluarga untuk bulan tersebut sudah tercatat' USING ERRCODE = '23505';
@@ -58,7 +58,7 @@ BEGIN
   IF EXISTS (
     SELECT 1 FROM public.penerimaan_tunai_ketua_gang r
     WHERE r.bulan = p_bulan
-      AND ((v_keluarga_id IS NOT NULL AND r.keluarga_id = v_keluarga_id)
+      AND ((v_keluarga_id IS NOT NULL AND r.keluarga_id = v_keluarga_id::text)
         OR (v_keluarga_id IS NULL AND r.warga_id = p_warga_id))
   ) THEN
     RAISE EXCEPTION 'Penerimaan keluarga untuk bulan tersebut sudah tercatat' USING ERRCODE = '23505';
@@ -85,7 +85,7 @@ BEGIN
      status, petugas_id, petugas_nama, iuran_id, dicatat_oleh_id,
      dicatat_oleh_nama, dicatat_oleh_role)
   VALUES
-    (v_warga.id, v_keluarga_id, v_warga.nama_lengkap, v_warga.gang,
+    (v_warga.id, v_keluarga_id::text, v_warga.nama_lengkap, v_warga.gang,
      coalesce(v_warga.alamat,''), p_bulan, 35000, 'diterima',
      p_petugas_id, left(btrim(p_petugas_nama),120), v_iuran.id,
      p_dicatat_oleh_id, left(btrim(p_dicatat_oleh_nama),120), p_dicatat_oleh_role)
