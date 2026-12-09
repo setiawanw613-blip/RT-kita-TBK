@@ -5432,7 +5432,7 @@ app.post("/api/iuran/penerimaan-ketua-gang", requireIuranStaff, async (req,res)=
     const role=String(req.session.role||"");
     if(!["admin","bendahara","sekretaris"].includes(role)) return res.status(403).json({ok:false,message:"Akses pencatatan tidak diizinkan."});
     const pencatatNama=String(req.session.adminUser||req.session.nama||req.session.username||"Pengurus RT").trim().slice(0,120);
-    const pencatatId=/^\\d+$/.test(String(req.session.id||""))?Number(req.session.id):null;
+    const pencatatId=/^\d+$/.test(String(req.session.id||""))?Number(req.session.id):null;
     const petugasNama=manualKetuaGang?namaKetuaManual:String(lead?.nama_lengkap||"Ketua Gang").trim().slice(0,120);
     if(collective){
       const jumlahKK=Number(req.body?.jumlah_kk);
