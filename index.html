@@ -4156,7 +4156,13 @@ async function lihatBuktiCash(id){
 
 
 function exportCash(){
-  window.location.href="/api/cash/export";
+  const type = document.getElementById("cashTypeFilter")?.value || "";
+  const category = document.getElementById("cashCategoryFilter")?.value || "";
+  const params = new URLSearchParams();
+  if(type) params.set("jenis", type);
+  if(category) params.set("kategori", category);
+  const query = params.toString();
+  window.location.href = "/api/cash/export" + (query ? "?" + query : "");
 }
 function addCash(){
   layout("Catat Transaksi Kas",`
