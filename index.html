@@ -4079,17 +4079,79 @@ function renderCashAdmin(rows){
 }
 
   
-function lihatBuktiCash(id){
+async function lihatBuktiCash(id){
   const nomor = Number(id);
   if(!Number.isInteger(nomor) || nomor <= 0){
     alert("ID transaksi tidak valid.");
     return;
   }
 
-  // Gambar bukti diproksikan melalui domain aplikasi agar Android WebView
-  // tidak perlu membuka URL Supabase Storage dari domain eksternal.
-  window.location.href =
-    "/api/cash/proof/" + encodeURIComponent(nomor);
+  // Tampilkan foto di dalam aplikasi. Jangan navigasi langsung ke respons
+  // image/binary karena beberapa Android WebView hanya menampilkan layar hitam.
+  const existing = document.getElementById("cashProofViewer");
+  if(existing) existing.remove();
+
+  const overlay = document.createElement("div");
+  overlay.id = "cashProofViewer";
+  overlay.style.cssText = "position:fixed;inset:0;z-index:99999;background:rgba(8,15,28,.94);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:14px;box-sizing:border-box";
+  overlay.innerHTML = `
+    <div style="width:100%;max-width:760px;display:flex;justify-content:space-between;align-items:center;color:#fff;margin-bottom:10px">
+      <strong style="font-size:15px">Foto Bukti Pengeluaran</strong>
+      <button type="button" id="cashProofClose" aria-label="Tutup foto" style="border:0;border-radius:9px;padding:9px 14px;background:#fff;color:#172033;font-weight:700">Tutup ✕</button>
+    </div>
+    <div id="cashProofViewerBody" style="width:100%;max-width:760px;min-height:180px;max-height:82vh;display:flex;align-items:center;justify-content:center;color:#fff;text-align:center">
+      Memuat foto bukti...
+    </div>
+  `;
+  document.body.appendChild(overlay);
+  document.body.style.overflow = "hidden";
+
+  let objectUrl = null;
+  const close = () => {
+    if(objectUrl) URL.revokeObjectURL(objectUrl);
+    overlay.remove();
+    document.body.style.overflow = "";
+    document.removeEventListener("keydown", onKeyDown);
+  };
+  const onKeyDown = event => { if(event.key === "Escape") close(); };
+  overlay.querySelector("#cashProofClose").addEventListener("click", close);
+  overlay.addEventListener("click", event => { if(event.target === overlay) close(); });
+  document.addEventListener("keydown", onKeyDown);
+
+  try{
+    const response = await fetch("/api/cash/proof/" + encodeURIComponent(nomor), {
+      method:"GET",
+      credentials:"same-origin",
+      cache:"no-store",
+      headers:{ "Accept":"image/*" }
+    });
+    if(!response.ok){
+      let message = "Foto bukti gagal dimuat (HTTP " + response.status + ").";
+      try{
+        const detail = await response.json();
+        if(detail?.message) message = detail.message;
+      }catch(_){}
+      throw new Error(message);
+    }
+    const blob = await response.blob();
+    if(!blob.size || !/^image\/(jpeg|png|webp)$/i.test(blob.type || "")){
+      throw new Error("Berkas yang diterima bukan gambar JPG, PNG, atau WebP yang valid.");
+    }
+    objectUrl = URL.createObjectURL(blob);
+    const body = overlay.querySelector("#cashProofViewerBody");
+    body.innerHTML = "";
+    const img = document.createElement("img");
+    img.alt = "Foto bukti pengeluaran transaksi kas " + nomor;
+    img.src = objectUrl;
+    img.style.cssText = "display:block;max-width:100%;max-height:82vh;width:auto;height:auto;object-fit:contain;background:#fff;border-radius:10px";
+    img.onerror = () => {
+      body.textContent = "Foto berhasil diambil, tetapi perangkat tidak dapat menampilkan format gambarnya.";
+    };
+    body.appendChild(img);
+  }catch(error){
+    const body = overlay.querySelector("#cashProofViewerBody");
+    if(body) body.textContent = error.message || "Gagal membuka foto bukti.";
+  }
 }
 
 
