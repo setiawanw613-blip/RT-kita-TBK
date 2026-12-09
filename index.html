@@ -1185,7 +1185,7 @@ async function simpanPenerimaanTunaiGang(){
       "<div>Nomor: <b>RTTBK-GANG-"+Number(row.id||0)+"</b></div><div>Nama warga: <b>"+esc(row.nama_warga||"")+"</b></div>"+
       "<div>Gang: "+esc(row.gang||"")+"</div><div>Alamat: "+esc(row.alamat||"-")+"</div><div>Bulan: "+esc(String(row.bulan||"").slice(0,7))+"</div>"+
       "<div>Jumlah diterima: <b>Rp35.000</b></div><div>Petugas: "+esc(row.petugas_nama||currentUser?.nama||"")+"</div>"+
-      "<div>Status: <b>Diterima — menunggu setoran ke Bendahara</b></div><hr>"+
+      "<div>Status: <b>LUNAS — pembukuan diperbarui</b></div><div>Rincian: Keamanan Rp15.000 · Sampah Rp12.000 · Kas RT Rp8.000</div><hr>"+
       "<div style='display:flex;justify-content:space-between;gap:24px;text-align:center;margin-top:28px'><div>Warga,<br><br><br>(...................)</div><div>Ketua Gang,<br><br><br>("+esc(row.petugas_nama||"")+")</div></div></div>"+
       "<button class='btn' onclick='window.print()'>Cetak Tanda Terima</button><button class='btn secondary' onclick='riwayatPenerimaanTunaiGang()'>Buka Riwayat</button>";
   }catch(e){alert(e.message||"Gagal menyimpan penerimaan tunai.");}
@@ -1195,7 +1195,7 @@ async function riwayatPenerimaanTunaiGang(){
   try{
     const rows=await api("/api/ketua-gang/penerimaan-tunai");
     const items=(Array.isArray(rows)?rows:[]).map(row=>{
-      const status=row.status==="disetorkan"?"Disetorkan":row.status==="menunggu_setoran"?"Menunggu setoran":"Diterima";
+      const status=row.status==="disetorkan"?"Disetorkan":row.iuran_id?"Lunas — pembukuan diperbarui":row.status==="menunggu_setoran"?"Menunggu setoran":"Diterima";
       const color=row.status==="disetorkan"?"#16803c":row.status==="menunggu_setoran"?"#b7791f":"#1267c9";
       return "<div class='card'><b>"+esc(row.nama_warga||"Warga")+"</b><div>Gang "+esc(row.gang||"-")+" · "+esc(row.alamat||"-")+"</div>"+
         "<div>Bulan: "+esc(String(row.bulan||"").slice(0,7))+"</div><div>Nominal: <b>"+rupiah(row.total_amount||35000)+"</b></div>"+
