@@ -5730,34 +5730,10 @@ document.getElementById("kasDetailModal").innerHTML = `
 
 document.getElementById("kasDetailModal").scrollIntoView({behavior:"smooth",block:"start"});
     };
-    window.lihatBuktiKasWarga = async function(id) {
-  const target = document.getElementById("buktiKasWarga" + id);
-  if (!target) return;
-
-  target.innerHTML = "Memuat foto bukti...";
-
-  try {
-    const hasil = await api("/api/cash/proof/" + encodeURIComponent(id));
-
-    if (!hasil || !hasil.ok || !hasil.url) {
-      throw new Error(hasil?.message || "Bukti foto tidak ditemukan");
-    }
-
-    target.innerHTML = `
-      <a href="${esc(hasil.url)}" target="_blank" rel="noopener noreferrer">
-        <img
-          src="${esc(hasil.url)}"
-          alt="Bukti pengeluaran"
-          style="display:block;width:100%;max-width:480px;height:auto;margin:auto;border-radius:10px;border:1px solid #cbd5e1"
-        >
-      </a>
-      <p style="font-size:12px;color:#64748b;margin-top:8px">
-        Ketuk foto untuk membuka ukuran penuh.
-      </p>
-    `;
-  } catch (error) {
-    target.textContent = error.message || "Gagal membuka foto bukti.";
-  }
+    window.lihatBuktiKasWarga = function(id) {
+  // Gunakan viewer yang sama dengan halaman pengurus: endpoint mengirim
+  // byte gambar langsung, bukan JSON berisi URL.
+  return lihatBuktiCash(id);
 };
 
   }catch(e){
