@@ -5365,13 +5365,51 @@ app.get("/api/iuran/daftar-ketua-gang", requireIuranStaff, async (req, res) => {
 app.get("/api/iuran/penerimaan-ketua-gang", requireIuranStaff, async (req, res) => {
   try {
     const rows = await supabaseRequest("penerimaan_tunai_ketua_gang", {
-      query: "select=id,warga_id,keluarga_id,nama_warga,gang,alamat,bulan,total_amount,status,petugas_id,petugas_nama,dicatat_oleh_nama,dicatat_oleh_role,diterima_at,disetorkan_at&order=created_at.desc&limit=300"
+      query: "select=id,warga_id,keluarga_id,nama_warga,gang,alamat,bulan,total_amount,status,petugas_id,petugas_nama,dicatat_oleh_nama,dicatat_oleh_role,diterima_at,disetorkan_at,jumlah_kk,jenis_penerimaan&order=created_at.desc&limit=300"
     });
     return res.json(Array.isArray(rows) ? rows : []);
   } catch (error) {
     console.error("RIWAYAT PENERIMAAN KETUA GANG OLEH RT ERROR:", error?.message || error);
     return res.status(500).json({ok:false,message:"Gagal memuat riwayat penerimaan Ketua Gang."});
   }
+});
+
+/* PDF TANDA TERIMA SETORAN KETUA GANG */
+app.get("/api/iuran/penerimaan-ketua-gang/:id/receipt.pdf", requireIuranStaff, async (req,res)=>{
+  try{
+    const id=String(req.params.id||"").trim();
+    if(!/^\\d+$/.test(id)) return res.status(400).json({ok:false,message:"Nomor bukti tidak valid."});
+    const rows=await supabaseRequest("penerimaan_tunai_ketua_gang",{query:"select=id,nama_warga,gang,bulan,total_amount,status,petugas_nama,dicatat_oleh_nama,diterima_at,disetorkan_at,jumlah_kk,jenis_penerimaan&id=eq."+encodeURIComponent(id)+"&limit=1"});
+    const row=Array.isArray(rows)?rows[0]:null;
+    if(!row) return res.status(404).json({ok:false,message:"Tanda terima tidak ditemukan."});
+    const PDFDocument=require("pdfkit");
+    const nomor="RTTBK-GANG-"+String(row.id).padStart(5,"0");
+    const bulan=row.bulan?new Date(String(row.bulan).slice(0,10)+"T00:00:00").toLocaleDateString("id-ID",{month:"long",year:"numeric"}):"-";
+    const tanggal=row.disetorkan_at||row.diterima_at;
+    const pdf=new PDFDocument({size:"A5",margin:36});
+    res.setHeader("Content-Type","application/pdf");
+    res.setHeader("Content-Disposition",'attachment; filename="'+nomor+'.pdf"');
+    res.setHeader("Cache-Control","private, no-store");
+    pdf.on("error",err=>{console.error("KETUA GANG RECEIPT PDF ERROR:",err?.message||err);if(!res.headersSent)res.status(500);res.destroy(err);});
+    pdf.pipe(res);
+    pdf.font("Helvetica-Bold").fontSize(16).text("TANDA TERIMA SETORAN IURAN KOLEKTIF",{align:"center"});
+    pdf.moveDown(.3);pdf.font("Helvetica").fontSize(10).text("RT 004 / RW 01 · TAMAN BALI KAHURIPAN",{align:"center"});
+    pdf.moveDown(1);pdf.font("Helvetica-Bold").fontSize(11).text("Nomor Bukti: "+nomor);pdf.moveDown(.8);
+    const line=(label,value)=>{pdf.font("Helvetica-Bold").fontSize(10).text(label,{continued:true});pdf.font("Helvetica").text("  "+String(value??"-"));pdf.moveDown(.45);};
+    const jumlah=Math.max(1,Number(row.jumlah_kk||1));
+    line("Jenis setoran:",row.jenis_penerimaan==="kolektif"?"Kolektif per gang":"Penerimaan individual/manual");
+    line("Gang:",row.gang);line("Ketua Gang:",row.petugas_nama);
+    line("Periode iuran:",bulan);line("Jumlah KK:",jumlah+" KK");
+    line("Keamanan:","Rp"+(jumlah*15000).toLocaleString("id-ID"));
+    line("Sampah:","Rp"+(jumlah*12000).toLocaleString("id-ID"));
+    line("Kas RT:","Rp"+(jumlah*8000).toLocaleString("id-ID"));
+    line("TOTAL DITERIMA:","Rp"+Number(row.total_amount||0).toLocaleString("id-ID"));
+    line("Status:",row.status==="disetorkan"?"SUDAH DISERAHKAN KE RT/BENDAHARA":"DITERIMA / TERCATAT");
+    line("Dicatat oleh:",row.dicatat_oleh_nama||"-");
+    line("Tanggal diterima:",tanggal?new Date(tanggal).toLocaleString("id-ID"):"-");
+    pdf.moveDown(1);pdf.font("Helvetica").fontSize(9).text("Tanda terima ini diterbitkan otomatis oleh aplikasi RT TBK. Setoran kolektif tidak otomatis melunasi akun warga yang belum teridentifikasi.",{align:"center"});
+    pdf.end();
+  }catch(error){console.error("KETUA GANG RECEIPT ERROR:",error?.message||error);if(!res.headersSent)return res.status(500).json({ok:false,message:"Gagal membuat PDF tanda terima."});return res.destroy(error);}
 });
 
 /* KETUA RT MENCATAT PENERIMAAN TUNAI ATAS NAMA KETUA GANG */
@@ -5388,6 +5426,14 @@ app.post("/api/iuran/penerimaan-ketua-gang", requireIuranStaff, async (req,res)=
     const pencatatNama=String(req.session.adminUser||req.session.nama||req.session.username||"Pengurus RT").trim().slice(0,120);
     const pencatatId=/^\\d+$/.test(String(req.session.id||""))?Number(req.session.id):null;
     const petugasNama=String(lead.nama_lengkap||"Ketua Gang").trim().slice(0,120);
+    if(req.body?.collective===true){
+      const jumlahKK=Number(req.body?.jumlah_kk);
+      if(!Number.isSafeInteger(jumlahKK)||jumlahKK<1||jumlahKK>1000) return res.status(400).json({ok:false,message:"Jumlah KK harus berupa bilangan bulat 1 sampai 1.000."});
+      const saved=await supabaseRequest("rpc/catat_setoran_iuran_kolektif_gang_atomic",{method:"POST",body:{p_bulan:bulanInput+"-01",p_petugas_id:Number(lead.id),p_petugas_nama:petugasNama,p_jumlah_kk:jumlahKK,p_dicatat_oleh_id:pencatatId,p_dicatat_oleh_nama:pencatatNama,p_dicatat_oleh_role:role}});
+      const row=Array.isArray(saved)?saved[0]:saved;
+      if(!row?.id||row?.jenis_penerimaan!=="kolektif"||Number(row.jumlah_kk)!==jumlahKK) throw new Error("Setoran kolektif belum dapat dipastikan tersimpan.");
+      return res.status(201).json({ok:true,message:"Setoran kolektif berhasil dicatat. Tanda terima otomatis tersedia.",data:{...row,bulan:bulanInput,status:"disetorkan",total_amount:jumlahKK*35000,manual:true,collective:true}});
+    }
     if(manual){
       const saved=await supabaseRequest("rpc/catat_penerimaan_tunai_ketua_gang_manual_atomic",{method:"POST",body:{p_bulan:bulanInput+"-01",p_petugas_id:Number(lead.id),p_petugas_nama:petugasNama,p_dicatat_oleh_id:pencatatId,p_dicatat_oleh_nama:pencatatNama,p_dicatat_oleh_role:role}});
       const row=Array.isArray(saved)?saved[0]:saved;
