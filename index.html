@@ -4816,11 +4816,13 @@ async function iuranAdmin(filter = "all"){
       if(!["admin","bendahara","sekretaris"].includes(currentUser?.role)){ throw new Error("Menu ini khusus pengurus RT."); }
       const receipts=await api("/api/iuran/penerimaan-ketua-gang");
       const rows=Array.isArray(receipts)?receipts:[];
-      let html='<div class="card"><h2>💵 Penerimaan Tunai Ketua Gang</h2><p class="muted">Riwayat penerimaan yang dicatat Ketua Gang sendiri maupun dicatat Ketua RT atas nama Ketua Gang. Pembayaran yang diterima otomatis melunasi iuran dan membukukan Keamanan Rp15.000, Sampah Rp12.000, serta Kas RT Rp8.000.</p><button class="btn" style="width:100%" onclick="formCatatPenerimaanKetuaGang()">+ Catat atas Nama Ketua Gang</button></div>';
+      let html='<div class="card"><h2>💵 Penerimaan Tunai Ketua Gang</h2><p class="muted">Riwayat penerimaan yang dicatat Ketua Gang sendiri maupun dicatat Ketua RT atas nama Ketua Gang. Setoran individual maupun kolektif per gang dicatat terpisah. Setoran kolektif cukup memasukkan jumlah KK, nominal dan rincian pos dihitung otomatis.</p><button class="btn" style="width:100%" onclick="formCatatPenerimaanKetuaGang()">+ Catat atas Nama Ketua Gang</button></div>';
       if(!rows.length) html+='<div class="card">Belum ada penerimaan tunai Ketua Gang.</div>';
       rows.forEach(row=>{
-        const status=row.status==="disetorkan"?"Disetorkan":row.status==="menunggu_setoran"?"Menunggu Setoran":"Lunas — Pembukuan diperbarui";
-        html+='<div class="card"><b>'+esc(row.nama_warga||"Warga")+'</b><div>Gang: '+esc(row.gang||"-")+' · Alamat: '+esc(row.alamat||"-")+'</div><div>Bulan: '+esc(String(row.bulan||"").slice(0,7))+'</div><div>Nominal: <b>'+rupiah(row.total_amount||35000)+'</b></div><div>Ketua Gang penerima: <b>'+esc(row.petugas_nama||"-")+'</b></div><div>Dicatat oleh: <b>'+esc(row.dicatat_oleh_nama||row.petugas_nama||"-")+'</b></div><div>Status: <b>'+esc(status)+'</b></div><div class="muted">Diterima: '+(row.diterima_at?esc(new Date(row.diterima_at).toLocaleString("id-ID")):"-")+'</div>'+(row.disetorkan_at?'<div class="muted">Disetorkan: '+esc(new Date(row.disetorkan_at).toLocaleString("id-ID"))+'</div>':"")+'</div>';
+        const kolektif=row.jenis_penerimaan==="kolektif";
+        const jumlahKK=Math.max(1,Number(row.jumlah_kk||1));
+        const status=row.status==="disetorkan"?"Sudah diserahkan ke RT/Bendahara":row.status==="menunggu_setoran"?"Menunggu penyerahan":"Diterima / tercatat";
+        html+='<div class="card"><b>'+(kolektif?("Setoran Kolektif · "+jumlahKK+" KK"):esc(row.nama_warga||"Warga"))+'</b><div>Gang: '+esc(row.gang||"-")+'</div><div>Bulan: '+esc(String(row.bulan||"").slice(0,7))+'</div><div>Nominal: <b>'+rupiah(row.total_amount||35000)+'</b></div><div>Rincian: Keamanan '+rupiah(jumlahKK*15000)+' · Sampah '+rupiah(jumlahKK*12000)+' · Kas RT '+rupiah(jumlahKK*8000)+'</div><div>Ketua Gang: <b>'+esc(row.petugas_nama||"-")+'</b></div><div>Dicatat oleh: <b>'+esc(row.dicatat_oleh_nama||row.petugas_nama||"-")+'</b></div><div>Status: <b>'+esc(status)+'</b></div><div class="muted">Tanggal: '+(row.disetorkan_at||row.diterima_at?esc(new Date(row.disetorkan_at||row.diterima_at).toLocaleString("id-ID")):"-")+'</div><button class="btn secondary" style="width:100%;margin-top:8px" onclick="window.open(\'/api/iuran/penerimaan-ketua-gang/'+Number(row.id)+'/receipt.pdf\',\'_blank\')">Unduh PDF Tanda Terima</button></div>';
       });
       html+='<button class="btn secondary" onclick="iuranAdmin()">Kembali ke Riwayat Iuran</button>';
       layout("Penerimaan Tunai Ketua Gang",html);
@@ -4871,10 +4873,17 @@ function filterWargaPenerimaanKetuaGang(){
 
 function togglePenerimaanManualRT(){
   const manual=!!document.getElementById("rtPenerimaanManual")?.checked;
+  const collective=!!document.getElementById("rtPenerimaanKolektif")?.checked;
   const wrap=document.getElementById("rtPenerimaanWargaWrap");
   const warga=document.getElementById("rtPenerimaanWarga");
-  if(wrap)wrap.style.display=manual?"none":"block";
-  if(warga)warga.required=!manual;
+  const count=document.getElementById("rtPenerimaanJumlahKKWrap");
+  if(wrap)wrap.style.display=(manual||collective)?"none":"block";
+  if(count)count.style.display=collective?"block":"none";
+  if(warga)warga.required=!manual&&!collective;
+  const manualBox=document.getElementById("rtPenerimaanManual");
+  const collectiveBox=document.getElementById("rtPenerimaanKolektif");
+  if(manualBox&&collective)manualBox.checked=false;
+  if(collectiveBox&&manual)collectiveBox.checked=false;
 }
 async function formCatatPenerimaanKetuaGang(){
   try{
@@ -4890,9 +4899,11 @@ async function formCatatPenerimaanKetuaGang(){
     const current=now.getFullYear()+"-"+String(now.getMonth()+1).padStart(2,"0");
     const month=current<"2026-12"?"2026-12":current;
     const leadOptions=leads.map(x=>'<option value="'+Number(x.id)+'">'+esc(x.nama_lengkap)+' · '+esc(x.gang)+'</option>').join("");
-    const html='<div class="card"><h2>💵 Catat Penerimaan atas Nama Ketua Gang</h2><p class="muted">Pilih Ketua Gang penerima. Jika nama warga tersedia, pilih warga agar iuran bulan tersebut otomatis lunas. Jika tidak ada nama warga, gunakan pencatatan manual tanpa mengaitkan pembayaran ke akun warga.</p><label>Ketua Gang penerima</label><select id="rtPenerimaanKetuaGang" onchange="filterWargaPenerimaanKetuaGang()" required>'+leadOptions+'</select><label><input id="rtPenerimaanManual" type="checkbox" style="width:auto" onchange="togglePenerimaanManualRT()"> Catat manual tanpa nama warga</label><div id="rtPenerimaanWargaWrap"><label>Nama warga</label><select id="rtPenerimaanWarga" required></select></div><label>Bulan iuran</label><input id="rtPenerimaanBulan" type="month" min="2026-12" value="'+month+'" required><div class="card" style="background:#f4f8ff"><b>Nominal penerimaan</b><div style="font-size:25px;font-weight:800;color:#1267c9">Rp35.000</div><small>Keamanan Rp15.000 · Sampah Rp12.000 · Kas RT Rp8.000</small></div><label><input id="rtPenerimaanConfirm" type="checkbox" style="width:auto"> Saya memastikan uang tunai Rp35.000 sudah diterima oleh Ketua Gang yang dipilih.</label><p class="muted">Mode pilih warga: iuran warga langsung lunas. Mode manual tanpa nama: hanya mencatat penerimaan tunai dan pembagian pembukuan, tidak menandai akun warga mana pun lunas.</p><button class="btn" id="rtPenerimaanSave" onclick="simpanPenerimaanKetuaGangOlehRT()" '+(leads.length?"":"disabled")+'>Simpan Penerimaan</button><button class="btn secondary" onclick="iuranAdmin()">Kembali</button></div>';
+    const html='<div class="card"><h2>💵 Catat Penerimaan atas Nama Ketua Gang</h2><p class="muted">Pilih Ketua Gang dan bulan. Untuk setoran satu gang, pilih pencatatan kolektif lalu masukkan jumlah KK yang sudah membayar dan uangnya sudah diserahkan kepada RT/Bendahara.</p><label>Ketua Gang penyetor</label><select id="rtPenerimaanKetuaGang" onchange="filterWargaPenerimaanKetuaGang()" required>'+leadOptions+'</select><label><input id="rtPenerimaanKolektif" type="checkbox" style="width:auto" onchange="togglePenerimaanManualRT()"> Setoran kolektif per gang (tanpa nama warga)</label><div id="rtPenerimaanJumlahKKWrap" style="display:none"><label>Jumlah KK yang sudah membayar</label><input id="rtPenerimaanJumlahKK" type="number" min="1" max="1000" step="1" inputmode="numeric" placeholder="Contoh: 20"><small>Termasuk KK yang belum terdaftar di aplikasi. Jangan hitung KK yang sudah membayar melalui transaksi individual.</small></div><label><input id="rtPenerimaanManual" type="checkbox" style="width:auto" onchange="togglePenerimaanManualRT()"> Catat manual satu penerimaan tanpa nama warga (nominal tetap Rp35.000)</label><div id="rtPenerimaanWargaWrap"><label>Nama warga</label><select id="rtPenerimaanWarga" required></select></div><label>Bulan iuran</label><input id="rtPenerimaanBulan" type="month" min="2026-12" value="'+month+'" required><div class="card" style="background:#f4f8ff"><b>Rincian otomatis per KK</b><div>Keamanan Rp15.000 · Sampah Rp12.000 · Kas RT Rp8.000</div><b>Total Rp35.000 per KK</b><p id="rtPenerimaanTotalKolektif" class="muted">Pilih setoran kolektif dan isi jumlah KK untuk melihat total.</p></div><label><input id="rtPenerimaanConfirm" type="checkbox" style="width:auto"> Saya memastikan uang sesuai jumlah KK sudah diserahkan kepada Ketua RT/Bendahara.</label><p class="muted">Setoran kolektif mencatat jumlah KK yang membayar, termasuk KK yang belum masuk aplikasi. Tidak melunasi akun warga tertentu secara otomatis.</p><button class="btn" id="rtPenerimaanSave" onclick="simpanPenerimaanKetuaGangOlehRT()" '+(leads.length?"":"disabled")+'>Simpan & Buat Tanda Terima</button><button class="btn secondary" onclick="iuranAdmin()">Kembali</button></div>';
     layout("Catat Penerimaan Ketua Gang",html);
     filterWargaPenerimaanKetuaGang();
+    const jumlahInput=document.getElementById("rtPenerimaanJumlahKK");
+    if(jumlahInput)jumlahInput.addEventListener("input",()=>{const n=Math.max(0,Math.floor(Number(jumlahInput.value)||0));const total=document.getElementById("rtPenerimaanTotalKolektif");if(total)total.textContent=n?("Total "+n+" KK: Keamanan "+rupiah(n*15000)+" · Sampah "+rupiah(n*12000)+" · Kas RT "+rupiah(n*8000)+" · TOTAL "+rupiah(n*35000)):"Pilih setoran kolektif dan isi jumlah KK untuk melihat total.";});
     if(!leads.length)alert("Belum ada akun Ketua Gang aktif dengan wilayah tugas yang ditetapkan.");
   }catch(e){alert(e.message||"Gagal memuat data Ketua Gang.");}
 }
@@ -4900,21 +4911,29 @@ async function formCatatPenerimaanKetuaGang(){
 async function simpanPenerimaanKetuaGangOlehRT(){
   const button=document.getElementById("rtPenerimaanSave");
   const ketuaGangId=document.getElementById("rtPenerimaanKetuaGang")?.value;
+  const collective=!!document.getElementById("rtPenerimaanKolektif")?.checked;
   const manual=!!document.getElementById("rtPenerimaanManual")?.checked;
   const wargaId=document.getElementById("rtPenerimaanWarga")?.value;
   const bulan=document.getElementById("rtPenerimaanBulan")?.value;
-  if(!ketuaGangId||(!manual&&!wargaId)||!bulan){alert("Pilih Ketua Gang, warga (atau mode manual), dan bulan iuran.");return;}
-  if(!document.getElementById("rtPenerimaanConfirm")?.checked){alert("Konfirmasi bahwa uang tunai benar-benar sudah diterima oleh Ketua Gang.");return;}
-  if(!confirm(manual?"Catat penerimaan manual Rp35.000 atas nama Ketua Gang untuk "+bulan+" tanpa nama warga? Catatan ini tidak melunasi akun warga mana pun.":"Konfirmasi pembayaran tunai Rp35.000 dari warga untuk "+bulan+" yang diterima Ketua Gang terpilih? Iuran akan langsung lunas dan pembukuan dibagi otomatis."))return;
+  const jumlahKK=Number(document.getElementById("rtPenerimaanJumlahKK")?.value);
+  if(!ketuaGangId||(!collective&&!manual&&!wargaId)||!bulan){alert("Pilih Ketua Gang, jenis pencatatan, dan bulan iuran.");return;}
+  if(collective&&(!Number.isSafeInteger(jumlahKK)||jumlahKK<1||jumlahKK>1000)){alert("Masukkan jumlah KK antara 1 sampai 1.000.");return;}
+  if(!document.getElementById("rtPenerimaanConfirm")?.checked){alert("Konfirmasi bahwa uang benar-benar sudah diserahkan kepada Ketua RT/Bendahara.");return;}
+  const total=collective?jumlahKK*35000:35000;
+  const prompt=collective?"Catat setoran kolektif "+jumlahKK+" KK untuk "+bulan+" sebesar "+rupiah(total)+"? Pastikan jumlah ini belum termasuk KK yang sudah membayar individual. Sistem akan membuat tanda terima.":manual?"Catat penerimaan manual Rp35.000 tanpa nama warga untuk "+bulan+"?":"Konfirmasi pembayaran tunai Rp35.000 dari warga untuk "+bulan+" yang diserahkan kepada RT/Bendahara?";
+  if(!confirm(prompt))return;
   if(button){button.disabled=true;button.textContent="Menyimpan...";}
   try{
-    const result=await api("/api/iuran/penerimaan-ketua-gang",{method:"POST",body:JSON.stringify({ketua_gang_id:ketuaGangId,warga_id:manual?null:wargaId,manual,nama_warga:manual?"":undefined,bulan,uang_diterima:true})});
+    const result=await api("/api/iuran/penerimaan-ketua-gang",{method:"POST",body:JSON.stringify({ketua_gang_id:ketuaGangId,warga_id:manual||collective?null:wargaId,manual,collective,jumlah_kk:collective?jumlahKK:undefined,bulan,uang_diterima:true})});
     if(!result?.ok||!result?.data)throw new Error(result?.message||"Penerimaan belum berhasil dicatat.");
     const row=result.data;
-    const html='<div class="card" style="max-width:560px;margin:0 auto;border:1px solid #667085"><div style="text-align:center"><h2>TANDA TERIMA PENERIMAAN IURAN</h2><b>RT 004 / RW 01 — TAMAN BALI KAHURIPAN</b></div><hr><div>No. Bukti: <b>RTTBK-GANG-'+Number(row.id)+'</b></div><div>Nama warga: <b>'+esc(row.nama_warga||"Tanpa nama warga (manual)")+'</b></div><div>KK: <b>'+esc(row.no_kk||"Tidak dicatat")+'</b></div><div>Gang: '+esc(row.gang)+'</div><div>Alamat: '+esc(row.alamat||"-")+'</div><div>Bulan: <b>'+esc(row.bulan)+'</b></div><div>Jumlah diterima: <b>Rp35.000</b></div><div>Rincian: Keamanan Rp15.000 · Sampah Rp12.000 · Kas RT Rp8.000</div><div>Ketua Gang penerima: <b>'+esc(row.petugas_nama)+'</b></div><div>Dicatat oleh Ketua RT: <b>'+esc(row.dicatat_oleh_nama)+'</b></div><div>Status: <b>'+(row.manual?"Penerimaan manual — tanpa pelunasan akun warga":"Lunas — Pembukuan diperbarui")+'</b></div><hr><p class="muted">Bukti penerimaan tunai. '+(row.manual?"Catatan manual tanpa identitas warga.":"Iuran telah lunas; rincian dana telah dibukukan sesuai pos masing-masing.")+'</p><button class="btn" onclick="window.print()">Cetak Tanda Terima</button><button class="btn secondary" onclick="iuranAdmin(\'ketua_gang_tunai\')">Buka Riwayat Tunai Ketua Gang</button></div>';
-    layout("Bukti Penerimaan Ketua Gang",html);
+    const n=collective?Number(row.jumlah_kk||jumlahKK):1;
+    const totalAmount=Number(row.total_amount||n*35000);
+    const receiptId=Number(row.id);
+    const html='<div class="card" style="max-width:560px;margin:0 auto;border:1px solid #667085"><div style="text-align:center"><h2>TANDA TERIMA SETORAN IURAN</h2><b>RT 004 / RW 01 — TAMAN BALI KAHURIPAN</b></div><hr><div>No. Bukti: <b>RTTBK-GANG-'+String(receiptId).padStart(5,"0")+'</b></div><div>Jenis: <b>'+(collective?"Setoran kolektif per gang":"Penerimaan individual/manual")+'</b></div><div>Ketua Gang penyetor: <b>'+esc(row.petugas_nama||"-")+'</b></div><div>Gang: <b>'+esc(row.gang||"-")+'</b></div><div>Bulan: <b>'+esc(row.bulan||bulan)+'</b></div><div>Jumlah KK: <b>'+n+' KK</b></div><hr><div>Keamanan: '+rupiah(n*15000)+'</div><div>Sampah: '+rupiah(n*12000)+'</div><div>Kas RT: '+rupiah(n*8000)+'</div><div style="font-size:20px;margin-top:8px">TOTAL: <b>'+rupiah(totalAmount)+'</b></div><hr><div>Dicatat oleh: <b>'+esc(row.dicatat_oleh_nama||"-")+'</b></div><div>Status: <b>'+(collective?"SUDAH DISERAHKAN KE KETUA RT/BENDAHARA":row.status==="lunas"?"LUNAS — PEMBUKUAN DIPERBARUI":"PENERIMAAN TERCATAT")+'</b></div><div>Tanggal: '+(row.disetorkan_at||row.diterima_at?esc(new Date(row.disetorkan_at||row.diterima_at).toLocaleString("id-ID")):"-")+'</div><p class="muted">Setoran kolektif mencatat jumlah KK yang membayar, termasuk KK yang belum terdaftar. Pembayaran tidak ditautkan ke akun warga yang belum teridentifikasi.</p><button class="btn" onclick="window.open(\'/api/iuran/penerimaan-ketua-gang/'+receiptId+'/receipt.pdf\',\'_blank\')">Unduh PDF Tanda Terima</button><button class="btn secondary" onclick="window.print()">Cetak Tanda Terima</button><button class="btn secondary" onclick="iuranAdmin(\'ketua_gang_tunai\')">Buka Riwayat Setoran</button></div>';
+    layout("Tanda Terima Setoran Ketua Gang",html);
   }catch(e){alert(e.message||"Gagal mencatat penerimaan.");}
-  finally{if(button){button.disabled=false;button.textContent="Simpan Penerimaan";}}
+  finally{if(button){button.disabled=false;button.textContent="Simpan & Buat Tanda Terima";}}
 }
 
 async function terimaIuranDoorToDoor(){
