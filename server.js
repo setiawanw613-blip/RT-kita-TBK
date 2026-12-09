@@ -5183,7 +5183,7 @@ app.get("/api/my-iuran", requireWarga, async (req, res) => {
 app.get("/api/my-iuran/:id/receipt.pdf", requireWarga, async (req, res) => {
   try {
     const id = String(req.params.id || "");
-    if (!/^\\d+$/.test(id)) {
+    if (!/^\d+$/.test(id)) {
       return res.status(400).json({ ok: false, message: "ID iuran tidak valid." });
     }
 
@@ -5277,7 +5277,7 @@ app.get("/api/my-iuran/:id/receipt.pdf", requireWarga, async (req, res) => {
 app.get("/api/iuran/:id/receipt.pdf", requireFinance, async (req,res)=>{
  try {
   const id=String(req.params.id||"");
-  if(!/^\\d+$/.test(id)) return res.status(400).json({ok:false,message:"ID tidak valid."});
+  if(!/^\d+$/.test(id)) return res.status(400).json({ok:false,message:"ID tidak valid."});
   const rows=await supabaseRequest("iuran_warga",{query:"select=id,warga_id,bulan,total_amount,status,jalur_pembayaran,dibayar_at,diverifikasi_at,midtrans_settlement_at,midtrans_notifikasi_at,disetorkan_oleh_nama&id=eq."+encodeURIComponent(id)+"&limit=1"});
   const row=Array.isArray(rows)?rows[0]:null;
   if(!row) return res.status(404).json({ok:false,message:"Catatan tidak ditemukan."});
@@ -5497,7 +5497,7 @@ app.get("/api/iuran/riwayat-manual", requireIuranStaff, async (req, res) => {
 app.get("/api/iuran/manual/:id/receipt.pdf", requireIuranStaff, async (req, res) => {
   try {
     const id = String(req.params.id || "");
-    if (!/^\\d+$/.test(id)) return res.status(400).json({ok:false,message:"ID tidak valid."});
+    if (!/^\d+$/.test(id)) return res.status(400).json({ok:false,message:"ID tidak valid."});
     const rows = await supabaseRequest("iuran_warga_manual", {
       query:"select=id,nama_warga,gang,alamat,bulan,total_amount,status,metode_pembayaran,petugas_nama,created_at&id=eq." + encodeURIComponent(id) + "&limit=1"
     });
