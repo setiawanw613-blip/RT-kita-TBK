@@ -3682,7 +3682,35 @@ app.get("/api/cash/export", requireFinance, async (req, res) => {
         "select=id,tanggal,jenis,keterangan,jumlah,kategori,bukti_path,created_at&order=created_at.desc"
     });
 
-    const rows = Array.isArray(data) ? data : [];
+    const semuaRows = Array.isArray(data) ? data : [];
+    const jenisFilter = String(req.query.jenis || "").trim().toLowerCase();
+    const kategoriFilter = String(req.query.kategori || "").trim();
+
+    // Filter diterapkan di server agar CSV selalu mengikuti pilihan pada layar.
+    const rows = semuaRows.filter(row => {
+      const jenis = String(row.jenis || "").trim().toLowerCase();
+      if (jenisFilter === "masuk" && !jenis.includes("masuk")) return false;
+      if (jenisFilter === "keluar" && !jenis.includes("keluar")) return false;
+
+      if (kategoriFilter) {
+        const kategori = String(row.kategori || "").trim();
+        const ket = String(row.keterangan || "").toLowerCase();
+        let kategoriEfektif = kategori;
+
+        if (!kategoriEfektif || ["Pengeluaran", "Lainnya"].includes(kategoriEfektif)) {
+          if (ket.includes("keamanan")) kategoriEfektif = "Keamanan";
+          else if (ket.includes("sampah")) kategoriEfektif = "Sampah";
+          else if (ket.includes("kas rt")) kategoriEfektif = "Kas RT";
+          else if (ket.includes("kegiatan")) kategoriEfektif = "Kegiatan RT";
+          else if (ket.includes("sarana") || ket.includes("prasarana")) kategoriEfektif = "Sarana/Prasarana";
+          else kategoriEfektif = jenis.includes("masuk") ? "Pemasukan Lainnya" : "Pengeluaran";
+        }
+
+        if (kategoriEfektif !== kategoriFilter) return false;
+      }
+      return true;
+    });
+
     const infoIuranExport = await infoIuranUntukKas(rows);
 
     const header = [
