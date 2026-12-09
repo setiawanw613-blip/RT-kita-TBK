@@ -5406,7 +5406,7 @@ app.get("/api/iuran/penerimaan-ketua-gang/:id/receipt.pdf", requireIuranStaff, a
     line("TOTAL DITERIMA:","Rp"+Number(row.total_amount||0).toLocaleString("id-ID"));
     line("Status:",row.status==="disetorkan"?"SUDAH DISERAHKAN KE RT/BENDAHARA":"DITERIMA / TERCATAT");
     line("Dicatat oleh:",row.dicatat_oleh_nama||"-");
-    line("Tanggal diterima:",tanggal?new Date(tanggal).toLocaleString("id-ID"):"-");
+    line("Tanggal diterima:",tanggal?new Date(tanggal).toLocaleString("id-ID",{timeZone:"Asia/Jakarta",day:"numeric",month:"numeric",year:"numeric",hour:"2-digit",minute:"2-digit",second:"2-digit",hour12:false})+" WIB":"-");
     pdf.moveDown(1);pdf.font("Helvetica").fontSize(9).text("Tanda terima ini diterbitkan otomatis oleh aplikasi RT TBK. Setoran kolektif tidak otomatis melunasi akun warga yang belum teridentifikasi.",{align:"center"});
     pdf.end();
   }catch(error){console.error("KETUA GANG RECEIPT ERROR:",error?.message||error);if(!res.headersSent)return res.status(500).json({ok:false,message:"Gagal membuat PDF tanda terima."});return res.destroy(error);}
