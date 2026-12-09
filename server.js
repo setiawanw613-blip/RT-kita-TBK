@@ -862,6 +862,23 @@ const requireIuranStaff = requireStaff(["admin", "bendahara", "sekretaris"]);
 const requireSecretary = requireStaff(["admin", "sekretaris"]);
 const requireGangLead = requireStaff(["admin", "ketua_gang"]);
 
+// Akses baca/export kas untuk warga dan petugas terkait.
+// Endpoint pencatatan/perubahan transaksi tetap memakai requireFinance.
+async function requireCashExportAccess(req, res, next) {
+  const session = getSession(req);
+  if (!session) return res.status(401).json({ok:false,message:"Belum login"});
+  if (["admin", "bendahara"].includes(session.role)) {
+    return requireFinance(req, res, next);
+  }
+  if (["warga", "ketua_gang"].includes(session.role)) {
+    return requireWarga(req, res, next);
+  }
+  if (session.role === "sekretaris") {
+    return requireSecretary(req, res, next);
+  }
+  return res.status(403).json({ok:false,message:"Akses export kas tidak diizinkan untuk jabatan ini"});
+}
+
 
 
 async function requireWarga(req, res, next) {
@@ -3761,7 +3778,7 @@ app.post("/api/cash", requireFinance, async (req, res) => {
 
 
 /* EXPORT KAS RT */
-app.get("/api/cash/export", requireFinance, async (req, res) => {
+app.get("/api/cash/export", requireCashExportAccess, async (req, res) => {
   try {
     const data = await supabaseRequest("kas_rt", {
       query:
