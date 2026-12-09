@@ -5392,7 +5392,7 @@ app.get("/api/iuran/penerimaan-ketua-gang/:id/receipt.pdf", requireIuranStaff, a
     res.setHeader("Cache-Control","private, no-store");
     pdf.on("error",err=>{console.error("KETUA GANG RECEIPT PDF ERROR:",err?.message||err);if(!res.headersSent)res.status(500);res.destroy(err);});
     pdf.pipe(res);
-    pdf.font("Helvetica-Bold").fontSize(16).text("TANDA TERIMA SETORAN IURAN KOLEKTIF",{align:"center"});
+    pdf.font("Helvetica-Bold").fontSize(16).text(row.jenis_penerimaan==="kolektif"?"TANDA TERIMA SETORAN IURAN KOLEKTIF":"TANDA TERIMA PENERIMAAN IURAN",{align:"center"});
     pdf.moveDown(.3);pdf.font("Helvetica").fontSize(10).text("RT 004 / RW 01 · TAMAN BALI KAHURIPAN",{align:"center"});
     pdf.moveDown(1);pdf.font("Helvetica-Bold").fontSize(11).text("Nomor Bukti: "+nomor);pdf.moveDown(.8);
     const line=(label,value)=>{pdf.font("Helvetica-Bold").fontSize(10).text(label,{continued:true});pdf.font("Helvetica").text("  "+String(value??"-"));pdf.moveDown(.45);};
