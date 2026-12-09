@@ -5378,7 +5378,7 @@ app.get("/api/iuran/penerimaan-ketua-gang", requireIuranStaff, async (req, res) 
 app.get("/api/iuran/penerimaan-ketua-gang/:id/receipt.pdf", requireIuranStaff, async (req,res)=>{
   try{
     const id=String(req.params.id||"").trim();
-    if(!/^\\d+$/.test(id)) return res.status(400).json({ok:false,message:"Nomor bukti tidak valid."});
+    if(!/^[0-9]+$/.test(id)) return res.status(400).json({ok:false,message:"Nomor bukti tidak valid."});
     const rows=await supabaseRequest("penerimaan_tunai_ketua_gang",{query:"select=id,nama_warga,gang,bulan,total_amount,status,petugas_nama,dicatat_oleh_nama,diterima_at,disetorkan_at,jumlah_kk,jenis_penerimaan&id=eq."+encodeURIComponent(id)+"&limit=1"});
     const row=Array.isArray(rows)?rows[0]:null;
     if(!row) return res.status(404).json({ok:false,message:"Tanda terima tidak ditemukan."});
