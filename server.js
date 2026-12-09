@@ -3362,6 +3362,42 @@ app.patch("/api/my-data", requireWarga, async (req, res) => {
 
 
 /* KAS - KETUA RT */
+/* REKAP KK PEMBAYARAN UNTUK HALAMAN KAS PENGURUS */
+app.get("/api/kas/rekap-pembayaran", requireFinance, async (req, res) => {
+  try {
+    const [iuranData, kolektifData] = await Promise.all([
+      supabaseRequest("iuran_warga", { query: "select=warga_id,keluarga_id,bulan,status&order=bulan.desc&limit=10000" }),
+      supabaseRequest("penerimaan_tunai_ketua_gang", { query: "select=bulan,status,jumlah_kk,jenis_penerimaan&jenis_penerimaan=eq.kolektif&order=bulan.desc&limit=5000" })
+    ]);
+    const iuranRows = Array.isArray(iuranData) ? iuranData : [];
+    const kolektifRows = Array.isArray(kolektifData) ? kolektifData : [];
+    const periodeIni = new Intl.DateTimeFormat("en-CA", { timeZone:"Asia/Jakarta", year:"numeric", month:"2-digit" }).format(new Date());
+    const keyKK = row => String(row.keluarga_id || row.warga_id || "").trim();
+    const lunasPeriode = new Set(), pendingPeriode = new Set(), lunasPerBulan = new Map();
+    for (const row of iuranRows) {
+      const bulan = String(row.bulan || "").slice(0,7), key = keyKK(row);
+      if (!bulan || !key) continue;
+      if (row.status === "lunas") {
+        if (!lunasPerBulan.has(bulan)) lunasPerBulan.set(bulan,new Set());
+        lunasPerBulan.get(bulan).add(key);
+        if (bulan === periodeIni) lunasPeriode.add(key);
+      } else if (bulan === periodeIni && ["menunggu_verifikasi","pending","menunggu_pembayaran"].includes(String(row.status||"").toLowerCase())) pendingPeriode.add(key);
+    }
+    let kolektifPeriode=0, kolektifRiwayat=0;
+    for (const row of kolektifRows) {
+      if (row.status !== "disetorkan") continue;
+      const jumlah=Math.max(0,Number(row.jumlah_kk)||0), bulan=String(row.bulan||"").slice(0,7);
+      if (bulan===periodeIni) kolektifPeriode+=jumlah;
+      kolektifRiwayat+=jumlah;
+    }
+    const lunasRiwayat=[...lunasPerBulan.values()].reduce((n,set)=>n+set.size,0);
+    return res.json({periode:periodeIni,lunas_individual_bulan_ini:lunasPeriode.size,lunas_kolektif_bulan_ini:kolektifPeriode,total_lunas_bulan_ini:lunasPeriode.size+kolektifPeriode,menunggu_verifikasi_bulan_ini:pendingPeriode.size,total_kk_bulan_lunas_riwayat:lunasRiwayat+kolektifRiwayat});
+  } catch(error) {
+    console.error("REKAP KK PEMBAYARAN PENGURUS ERROR:",error?.message||error);
+    return res.status(500).json({ok:false,message:"Gagal memuat rekap pembayaran warga."});
+  }
+});
+
 app.get("/api/cash", requireFinance, async (req, res) => {
   try {
     const data = await supabaseRequest("kas_rt", {
