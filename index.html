@@ -1161,7 +1161,7 @@ async function catatPenerimaanTunaiGang(){
     const currentMonth=now.getFullYear()+"-"+String(now.getMonth()+1).padStart(2,"0");
     const month=currentMonth<"2026-12"?"2026-12":currentMonth;
     layout("Catat Penerimaan Iuran Tunai",
-      "<div class='card'><p>Catat hanya setelah uang tunai benar-benar diterima. Catatan ini belum menambah Kas RT dan belum melunasi iuran.</p>"+
+      "<div class='card'><p>Catat hanya setelah uang tunai benar-benar diterima. Setelah disimpan, iuran otomatis lunas dan pembukuan dibagi ke Keamanan Rp15.000, Sampah Rp12.000, serta Kas RT Rp8.000.</p>"+
       "<label>Nama warga di gang "+esc(currentUser?.gang||"")+"</label><select id='gangTunaiWarga' required>"+(options||"<option value=''>Belum ada warga aktif di gang ini</option>")+"</select>"+
       "<label>Bulan iuran</label><input id='gangTunaiBulan' type='month' min=\"2026-12\" value='"+month+"'>"+
       "<div class='card' style='background:#f4f8ff'><b>Uang diterima</b><div style='font-size:26px;font-weight:800;color:#1267c9'>Rp35.000</div><small class='muted'>Keamanan Rp15.000 · Sampah Rp12.000 · Kas RT Rp8.000</small></div>"+
