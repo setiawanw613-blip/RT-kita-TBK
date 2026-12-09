@@ -5532,6 +5532,17 @@ async function kasWarga(){
         <div id="kasSaldoBesar" style="font-size:clamp(29px,7vw,40px);font-weight:900;letter-spacing:-.04em;margin:9px 0;line-height:1.15;overflow-wrap:anywhere">Memuat...</div>
         <div style="font-size:11px;line-height:1.5;opacity:.9">Dana khusus kategori Kas RT · Tidak termasuk dana keamanan dan sampah</div>
       </div>
+
+      <div id="kasSaldoKategoriKecil" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:9px">
+        <div style="padding:10px;background:#effaf3;border:1px solid #c8ead3;border-radius:11px;min-width:0">
+          <div style="font-size:11px;font-weight:700;color:#166534">🛡️ Dana Keamanan</div>
+          <div id="kasSaldoKeamanan" style="font-size:clamp(14px,3.6vw,18px);font-weight:850;color:#166534;margin-top:5px;overflow-wrap:anywhere">Memuat...</div>
+        </div>
+        <div style="padding:10px;background:#fff7ed;border:1px solid #fed7aa;border-radius:11px;min-width:0">
+          <div style="font-size:11px;font-weight:700;color:#9a3412">🗑️ Dana Sampah</div>
+          <div id="kasSaldoSampah" style="font-size:clamp(14px,3.6vw,18px);font-weight:850;color:#9a3412;margin-top:5px;overflow-wrap:anywhere">Memuat...</div>
+        </div>
+      </div>
     </div>
 
     <div class="card" style="padding:12px;margin-bottom:10px">
@@ -5624,8 +5635,12 @@ async function kasWarga(){
     });
 
     const saldoKasRT = (kategori["Kas RT"]?.masuk || 0) - (kategori["Kas RT"]?.keluar || 0);
+    const saldoKeamanan = (kategori["Keamanan"]?.masuk || 0) - (kategori["Keamanan"]?.keluar || 0);
+    const saldoSampah = (kategori["Sampah"]?.masuk || 0) - (kategori["Sampah"]?.keluar || 0);
 
     document.getElementById("kasSaldoBesar").textContent = rupiah(saldoKasRT);
+    document.getElementById("kasSaldoKeamanan").textContent = rupiah(saldoKeamanan);
+    document.getElementById("kasSaldoSampah").textContent = rupiah(saldoSampah);
 
     document.getElementById("kasRingkasan").innerHTML = `
       <div class="row" style="padding:8px 0;font-size:13px"><b>💵 Total Pemasukan</b><span style="color:#16834a;font-weight:700">${rupiah(masuk)}</span></div>
