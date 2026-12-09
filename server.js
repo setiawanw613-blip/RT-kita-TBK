@@ -5272,6 +5272,52 @@ app.get("/api/my-iuran/:id/receipt.pdf", requireWarga, async (req, res) => {
   }
 });
 
+
+/* PDF tanda terima untuk Riwayat Iuran pengurus. */
+app.get("/api/iuran/:id/receipt.pdf", requireFinance, async (req,res)=>{
+ try {
+  const id=String(req.params.id||"");
+  if(!/^\\d+$/.test(id)) return res.status(400).json({ok:false,message:"ID tidak valid."});
+  const rows=await supabaseRequest("iuran_warga",{query:"select=id,warga_id,bulan,total_amount,status,jalur_pembayaran,dibayar_at,diverifikasi_at,midtrans_settlement_at,midtrans_notifikasi_at,disetorkan_oleh_nama&id=eq."+encodeURIComponent(id)+"&limit=1"});
+  const row=Array.isArray(rows)?rows[0]:null;
+  if(!row) return res.status(404).json({ok:false,message:"Catatan tidak ditemukan."});
+  if(row.status!=="lunas") return res.status(409).json({ok:false,message:"PDF hanya tersedia untuk pembayaran lunas."});
+  const wargaRows=await supabaseRequest("warga",{query:"select=id,nama_lengkap,gang,alamat&id=eq."+encodeURIComponent(String(row.warga_id||""))+"&limit=1"});
+  const w=Array.isArray(wargaRows)?wargaRows[0]:null;
+  const PDFDocument=require("pdfkit");
+  const nomor="RTTBK-"+String(id).padStart(5,"0");
+  const bulan=row.bulan?new Date(String(row.bulan).slice(0,10)+"T00:00:00").toLocaleDateString("id-ID",{month:"long",year:"numeric"}):"-";
+  const waktu=row.dibayar_at||row.diverifikasi_at||row.midtrans_settlement_at||row.midtrans_notifikasi_at;
+  const tanggal=waktu?new Date(waktu).toLocaleString("id-ID"):"Tidak tersedia";
+  const j=row.jalur_pembayaran||"";
+  const metode=j==="tunai_door_to_door"?"Tunai door to door":j==="ketua_gang_qris"?"QRIS melalui Ketua Gang":j==="gopay_qris_manual"?"QRIS GoPay Merchant":"Pembayaran melalui aplikasi";
+  res.setHeader("Content-Type","application/pdf");
+  res.setHeader("Content-Disposition",'attachment; filename="'+nomor+'.pdf"');
+  res.setHeader("Cache-Control","private, no-store");
+  const pdf=new PDFDocument({size:"A4",margin:52});
+  pdf.on("error",err=>{if(!res.headersSent)res.status(500).end();else res.destroy(err);});
+  pdf.pipe(res);
+  pdf.font("Helvetica-Bold").fontSize(18).text("TANDA TERIMA IURAN",{align:"center"});
+  pdf.moveDown(.3).fontSize(12).text("RT 004 / RW 01",{align:"center"}).font("Helvetica").fontSize(11).text("TAMAN BALI KAHURIPAN",{align:"center"});
+  pdf.moveDown(.5).fillColor("#16803c").font("Helvetica-Bold").fontSize(12).text("PEMBAYARAN TELAH LUNAS",{align:"center"});
+  pdf.fillColor("#111827").moveDown(1);
+  const fields=[
+   ["Nomor tanda terima",nomor],["Nama warga",w?.nama_lengkap||"Warga"],["Gang",w?.gang||"-"],["Alamat",w?.alamat||"-"],
+   ["Bulan iuran",bulan],["Jumlah diterima","Rp"+Number(row.total_amount||35000).toLocaleString("id-ID")],
+   ["Rincian iuran","Keamanan Rp15.000 | Sampah Rp15.000 | Kas RT Rp5.000"],["Metode pembayaran",metode],
+   ["Status","LUNAS"],["Tanggal pembayaran",tanggal]
+  ];
+  for(const f of fields){pdf.font("Helvetica-Bold").fontSize(10).text(f[0]+":",{continued:true});pdf.font("Helvetica").text("  "+String(f[1]||"-"));pdf.moveDown(.5);}
+  if(row.disetorkan_oleh_nama){pdf.font("Helvetica-Bold").text("Petugas penerima:",{continued:true});pdf.font("Helvetica").text("  "+row.disetorkan_oleh_nama);}
+  pdf.moveDown(2).font("Helvetica").fontSize(9).fillColor("#4b5563").text("Simpan tanda terima ini sebagai bukti pembayaran iuran warga.",{align:"center"});
+  pdf.end();
+ } catch(err) {
+  console.error("ADMIN RECEIPT PDF ERROR:",err?.message||err);
+  if(!res.headersSent)return res.status(500).json({ok:false,message:"Gagal membuat PDF tanda terima."});
+  return res.destroy(err);
+ }
+});
+
 app.get("/api/iuran", requireFinance, async (req, res) => {
   try {
     const data = await supabaseRequest("iuran_warga", {
