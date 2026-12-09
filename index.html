@@ -5068,6 +5068,26 @@ async function bayarIuran(){
 }
 
 
+function unduhBuktiIuranPDF(id){
+  if(!/^\\d+$/.test(String(id||""))){
+    alert("ID iuran tidak valid.");
+    return;
+  }
+  // Endpoint same-origin memakai cookie sesi aktif dan mengirim PDF sebagai attachment.
+  window.location.href = "/api/my-iuran/" + encodeURIComponent(id) + "/receipt.pdf";
+}
+
+function cetakBuktiIuranPrint(id){
+  // Android WebView tidak menyediakan window.print(); unduh PDF agar dapat
+  // dibuka lalu dicetak melalui aplikasi pembaca PDF perangkat.
+  const isAndroidWebView = /Android/i.test(navigator.userAgent) && /; wv\)/i.test(navigator.userAgent);
+  if(isAndroidWebView){
+    unduhBuktiIuranPDF(id);
+    return;
+  }
+  window.print();
+}
+
 async function cetakBuktiIuran(id){
   try{
     const rows = await api("/api/my-iuran");
@@ -5092,7 +5112,10 @@ async function cetakBuktiIuran(id){
       <div>Tanggal pembayaran: <b>${esc(tanggal)}</b></div>
       ${row.disetorkan_oleh_nama ? `<div>Petugas penerima: <b>${esc(row.disetorkan_oleh_nama)}</b></div>` : ""}
       <hr><p style="text-align:center;font-size:12px">Simpan tanda terima ini sebagai bukti pembayaran iuran warga.</p>
-    </div><button class="btn" onclick="window.print()">Cetak / Simpan PDF</button><button class="btn secondary" onclick="iuranWarga()">Kembali</button>`;
+    </div>
+    <button class="btn" onclick="cetakBuktiIuranPrint('${esc(row.id)}')">Cetak Tanda Terima</button>
+    <button class="btn secondary" onclick="unduhBuktiIuranPDF('${esc(row.id)}')">↓ Unduh PDF</button>
+    <button class="btn secondary" onclick="iuranWarga()">Kembali</button>`;
     layout("Tanda Terima Iuran",html);
   }catch(e){alert(e.message || "Tanda terima gagal dimuat.");}
 }
