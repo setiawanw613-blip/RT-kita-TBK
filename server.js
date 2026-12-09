@@ -5417,7 +5417,8 @@ app.post("/api/iuran/penerimaan-ketua-gang", requireIuranStaff, async (req,res)=
   try{
     const ketuaGangId=String(req.body?.ketua_gang_id||"").trim(), wargaId=String(req.body?.warga_id||"").trim(), bulanInput=String(req.body?.bulan||"").trim();
     const manual=req.body?.manual===true;
-    if(!/^\\d+$/.test(ketuaGangId)||(!manual&&!/^\\d+$/.test(wargaId))||!isValidIuranMonth(bulanInput)||req.body?.uang_diterima!==true) return res.status(400).json({ok:false,message:"Pilih Ketua Gang, warga (atau mode manual), bulan, dan konfirmasi uang sudah diterima."});
+    const collective=req.body?.collective===true;
+    if(!/^[0-9]+$/.test(ketuaGangId)||(!manual&&!collective&&!/^[0-9]+$/.test(wargaId))||!isValidIuranMonth(bulanInput)||req.body?.uang_diterima!==true) return res.status(400).json({ok:false,message:"Pilih Ketua Gang, warga atau jumlah KK kolektif, bulan, dan konfirmasi penyerahan uang."});
     const staffRows=await supabaseRequest("petugas_rt",{query:"select=id,nama_lengkap,gang,role,status&warga_id=not.is.null&id=eq."+encodeURIComponent(ketuaGangId)+"&limit=1"});
     const lead=Array.isArray(staffRows)?staffRows[0]:null;
     if(!lead||lead.role!=="ketua_gang"||lead.status!=="aktif"||!String(lead.gang||"").trim()) return res.status(404).json({ok:false,message:"Ketua Gang aktif tidak ditemukan atau wilayah tugas belum ditetapkan."});
@@ -5426,7 +5427,7 @@ app.post("/api/iuran/penerimaan-ketua-gang", requireIuranStaff, async (req,res)=
     const pencatatNama=String(req.session.adminUser||req.session.nama||req.session.username||"Pengurus RT").trim().slice(0,120);
     const pencatatId=/^\\d+$/.test(String(req.session.id||""))?Number(req.session.id):null;
     const petugasNama=String(lead.nama_lengkap||"Ketua Gang").trim().slice(0,120);
-    if(req.body?.collective===true){
+    if(collective){
       const jumlahKK=Number(req.body?.jumlah_kk);
       if(!Number.isSafeInteger(jumlahKK)||jumlahKK<1||jumlahKK>1000) return res.status(400).json({ok:false,message:"Jumlah KK harus berupa bilangan bulat 1 sampai 1.000."});
       const saved=await supabaseRequest("rpc/catat_setoran_iuran_kolektif_gang_atomic",{method:"POST",body:{p_bulan:bulanInput+"-01",p_petugas_id:Number(lead.id),p_petugas_nama:petugasNama,p_jumlah_kk:jumlahKK,p_dicatat_oleh_id:pencatatId,p_dicatat_oleh_nama:pencatatNama,p_dicatat_oleh_role:role}});
