@@ -4918,7 +4918,9 @@ async function simpanIuranManualNonAplikasi(){
   finally{if(button){button.disabled=false;button.textContent="✓ Uang Diterima & Simpan";}}
 }
 
-function unduhTandaTerimaManual(id){ if(!/^\\d+$/.test(String(id||""))){alert("ID tidak valid.");return;} window.location.href="/api/iuran/manual/"+encodeURIComponent(id)+"/receipt.pdf"; }\n\nasync function riwayatIuranManual(){
+function unduhTandaTerimaManual(id){ if(!/^\\d+$/.test(String(id||""))){alert("ID tidak valid.");return;} window.location.href="/api/iuran/manual/"+encodeURIComponent(id)+"/receipt.pdf"; }
+
+async function riwayatIuranManual(){
   try{
     const rows=await api("/api/iuran/riwayat-manual");
     const data=Array.isArray(rows)?rows:[];
