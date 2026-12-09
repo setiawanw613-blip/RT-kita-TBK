@@ -5418,19 +5418,30 @@ app.post("/api/iuran/penerimaan-ketua-gang", requireIuranStaff, async (req,res)=
     const ketuaGangId=String(req.body?.ketua_gang_id||"").trim(), wargaId=String(req.body?.warga_id||"").trim(), bulanInput=String(req.body?.bulan||"").trim();
     const manual=req.body?.manual===true;
     const collective=req.body?.collective===true;
-    if(!/^[0-9]+$/.test(ketuaGangId)||(!manual&&!collective&&!/^[0-9]+$/.test(wargaId))||!isValidIuranMonth(bulanInput)||req.body?.uang_diterima!==true) return res.status(400).json({ok:false,message:"Pilih Ketua Gang, warga atau jumlah KK kolektif, bulan, dan konfirmasi penyerahan uang."});
-    const staffRows=await supabaseRequest("petugas_rt",{query:"select=id,nama_lengkap,gang,role,status&warga_id=not.is.null&id=eq."+encodeURIComponent(ketuaGangId)+"&limit=1"});
-    const lead=Array.isArray(staffRows)?staffRows[0]:null;
-    if(!lead||lead.role!=="ketua_gang"||lead.status!=="aktif"||!String(lead.gang||"").trim()) return res.status(404).json({ok:false,message:"Ketua Gang aktif tidak ditemukan atau wilayah tugas belum ditetapkan."});
+    const manualKetuaGang=req.body?.manual_ketua_gang===true;
+    const namaKetuaManual=String(req.body?.nama_ketua_gang_manual||"").trim().slice(0,120);
+    const gangManual=String(req.body?.gang_manual||"").trim().slice(0,120);
+    if((!manualKetuaGang&&!/^[0-9]+$/.test(ketuaGangId))||(manualKetuaGang&&!collective)||(!manual&&!collective&&!/^[0-9]+$/.test(wargaId))||!isValidIuranMonth(bulanInput)||req.body?.uang_diterima!==true) return res.status(400).json({ok:false,message:"Pilih/input Ketua Gang dan gang, warga atau jumlah KK kolektif, bulan, serta konfirmasi penyerahan uang."});
+    if(manualKetuaGang&&(!namaKetuaManual||!gangManual)) return res.status(400).json({ok:false,message:"Nama Ketua Gang dan nama Gang wajib diisi."});
+    let lead=null;
+    if(!manualKetuaGang){
+      const staffRows=await supabaseRequest("petugas_rt",{query:"select=id,nama_lengkap,gang,role,status&warga_id=not.is.null&id=eq."+encodeURIComponent(ketuaGangId)+"&limit=1"});
+      lead=Array.isArray(staffRows)?staffRows[0]:null;
+      if(!lead||lead.role!=="ketua_gang"||lead.status!=="aktif"||!String(lead.gang||"").trim()) return res.status(404).json({ok:false,message:"Ketua Gang aktif tidak ditemukan atau wilayah tugas belum ditetapkan."});
+    }
     const role=String(req.session.role||"");
     if(!["admin","bendahara","sekretaris"].includes(role)) return res.status(403).json({ok:false,message:"Akses pencatatan tidak diizinkan."});
     const pencatatNama=String(req.session.adminUser||req.session.nama||req.session.username||"Pengurus RT").trim().slice(0,120);
     const pencatatId=/^\\d+$/.test(String(req.session.id||""))?Number(req.session.id):null;
-    const petugasNama=String(lead.nama_lengkap||"Ketua Gang").trim().slice(0,120);
+    const petugasNama=manualKetuaGang?namaKetuaManual:String(lead?.nama_lengkap||"Ketua Gang").trim().slice(0,120);
     if(collective){
       const jumlahKK=Number(req.body?.jumlah_kk);
       if(!Number.isSafeInteger(jumlahKK)||jumlahKK<1||jumlahKK>1000) return res.status(400).json({ok:false,message:"Jumlah KK harus berupa bilangan bulat 1 sampai 1.000."});
-      const saved=await supabaseRequest("rpc/catat_setoran_iuran_kolektif_gang_atomic",{method:"POST",body:{p_bulan:bulanInput+"-01",p_petugas_id:Number(lead.id),p_petugas_nama:petugasNama,p_jumlah_kk:jumlahKK,p_dicatat_oleh_id:pencatatId,p_dicatat_oleh_nama:pencatatNama,p_dicatat_oleh_role:role}});
+      const rpcPath=manualKetuaGang?"rpc/catat_setoran_iuran_kolektif_gang_manual_atomic":"rpc/catat_setoran_iuran_kolektif_gang_atomic";
+      const rpcBody=manualKetuaGang
+        ?{p_bulan:bulanInput+"-01",p_petugas_nama:petugasNama,p_gang:gangManual,p_jumlah_kk:jumlahKK,p_dicatat_oleh_id:pencatatId,p_dicatat_oleh_nama:pencatatNama,p_dicatat_oleh_role:role}
+        :{p_bulan:bulanInput+"-01",p_petugas_id:Number(lead.id),p_petugas_nama:petugasNama,p_jumlah_kk:jumlahKK,p_dicatat_oleh_id:pencatatId,p_dicatat_oleh_nama:pencatatNama,p_dicatat_oleh_role:role};
+      const saved=await supabaseRequest(rpcPath,{method:"POST",body:rpcBody});
       const row=Array.isArray(saved)?saved[0]:saved;
       if(!row?.id||row?.jenis_penerimaan!=="kolektif"||Number(row.jumlah_kk)!==jumlahKK) throw new Error("Setoran kolektif belum dapat dipastikan tersimpan.");
       return res.status(201).json({ok:true,message:"Setoran kolektif berhasil dicatat. Tanda terima otomatis tersedia.",data:{...row,bulan:bulanInput,status:"disetorkan",total_amount:jumlahKK*35000,manual:true,collective:true}});
@@ -5452,12 +5463,11 @@ app.post("/api/iuran/penerimaan-ketua-gang", requireIuranStaff, async (req,res)=
     try{await supabaseRequest("notifikasi",{method:"POST",body:{penerima_peran:"warga",penerima_warga_id:Number(warga.id),judul:"Iuran Diterima Tunai",pesan:"Iuran "+bulanInput+" sebesar Rp35.000 telah diterima oleh Ketua Gang "+petugasNama+". Dicatat oleh "+pencatatNama+" dan sudah lunas.",jenis:"iuran",tautan:"/",referensi_id:Number(row.iuran_id),sudah_dibaca:false}});}catch(e){console.error("NOTIFIKASI TUNAI KETUA RT ERROR:",e?.message||e);}
     return res.status(201).json({ok:true,message:"Pembayaran tercatat lunas dan pembukuan otomatis diperbarui.",data:{...row,bulan:bulanInput,total_amount:35000,status:"lunas",dicatat_oleh_nama:pencatatNama,no_kk:warga.no_kk||null}});
   }catch(error){
-    if(getSupabaseErrorCode(error)==="23505") return res.status(409).json({ok:false,message:"Iuran keluarga untuk bulan tersebut sudah tercatat. Periksa riwayat sebelum mencoba lagi."});
+    if(getSupabaseErrorCode(error)==="23505") return res.status(409).json({ok:false,message:"Iuran keluarga/gang untuk bulan tersebut sudah tercatat. Periksa riwayat sebelum mencoba lagi."});
     console.error("PENCATATAN PENERIMAAN KETUA GANG OLEH PENGURUS ERROR:",error?.message||error);
     return res.status(500).json({ok:false,message:"Gagal mencatat pembayaran. Periksa riwayat iuran dan kas sebelum mencoba ulang."});
   }
 });
-
 app.post("/api/iuran/terima-tunai", requireIuranStaff, async (req, res) => {
   try {
     const wargaId = String(req.body?.warga_id || "").trim();
