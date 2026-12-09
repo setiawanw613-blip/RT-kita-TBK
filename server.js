@@ -3692,7 +3692,21 @@ app.get("/api/cash/export", requireFinance, async (req, res) => {
 
     const rows = semuaRows.filter(row => {
       const jenisRow = String(row.jenis || "").trim().toLowerCase();
-      const kategoriRow = String(row.kategori || "").trim();
+      const kategoriAsli = String(row.kategori || "").trim();
+      const keterangan = String(row.keterangan || "").toLowerCase();
+      let kategoriRow = kategoriAsli;
+
+      // Samakan fallback kategori transaksi lama dengan filter yang tampil di aplikasi.
+      if (!kategoriRow || ["Iuran Warga", "Pemasukan Lainnya", "Pengeluaran", "Lainnya"].includes(kategoriRow)) {
+        if (keterangan.includes("keamanan")) kategoriRow = "Keamanan";
+        else if (keterangan.includes("sampah")) kategoriRow = "Sampah";
+        else if (keterangan.includes("kas rt")) kategoriRow = "Kas RT";
+        else if (kategoriAsli) kategoriRow = kategoriAsli;
+        else if (keterangan.includes("kegiatan")) kategoriRow = "Kegiatan RT";
+        else if (keterangan.includes("sarana") || keterangan.includes("prasarana")) kategoriRow = "Sarana/Prasarana";
+        else kategoriRow = jenisRow === "masuk" ? "Pemasukan Lainnya" : "Pengeluaran";
+      }
+
       const cocokJenis = !filterJenis || jenisRow === filterJenis;
       const cocokKategori = !filterKategori || kategoriRow === filterKategori;
       return cocokJenis && cocokKategori;
