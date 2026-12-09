@@ -777,7 +777,7 @@ function buatTokenTautanBuktiKas(id, expiresAt) {
 }
 
 function validasiTokenTautanBuktiKas(id, expiresAt, token) {
-  if (!/^\\d+$/.test(String(id)) ||
+  if (!/^\d+$/.test(String(id)) ||
       !Number.isSafeInteger(expiresAt) ||
       expiresAt <= Date.now() ||
       expiresAt > Date.now() + 7 * 24 * 60 * 60 * 1000 + 60 * 1000 ||
@@ -3539,7 +3539,7 @@ app.get("/api/cash/proof-link/:id", async (req, res) => {
     }
 
     const filePath = String(row.bukti_path);
-    if (!/^\\d+-bukti\\.(jpg|png|webp)$/.test(filePath)) {
+    if (!/^\d+-bukti\.(jpg|png|webp)$/.test(filePath)) {
       return res.status(400).type("text").send("Lokasi bukti tidak valid.");
     }
 
