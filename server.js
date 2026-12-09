@@ -3438,7 +3438,7 @@ app.get("/api/cash/proof/:id", requireLogin, async (req, res) => {
     if (!/^\d+$/.test(id)) {
       return res.status(400).json({ ok: false, message: "ID transaksi tidak valid" });
     }
-    if (!["admin", "warga", "bendahara"].includes(req.session?.role)) {
+    if (!["admin", "warga", "bendahara", "sekretaris", "ketua_gang"].includes(req.session?.role)) {
       return res.status(403).json({ ok: false, message: "Akses ditolak" });
     }
 
@@ -3450,8 +3450,8 @@ app.get("/api/cash/proof/:id", requireLogin, async (req, res) => {
     if (!row || !row.bukti_path) {
       return res.status(404).json({ ok: false, message: "Bukti pengeluaran tidak ditemukan" });
     }
-    if (req.session.role === "warga" && row.jenis !== "keluar") {
-      return res.status(403).json({ ok: false, message: "Bukti transaksi ini tidak tersedia untuk akun warga" });
+    if (!["admin", "bendahara"].includes(req.session.role) && row.jenis !== "keluar") {
+      return res.status(403).json({ ok: false, message: "Bukti transaksi pemasukan tidak tersedia untuk akun ini" });
     }
 
     const filePath = String(row.bukti_path);
@@ -3721,7 +3721,7 @@ app.get("/api/cash/export", requireFinance, async (req, res) => {
       "Nama Warga",
       "Keterangan",
       "Jumlah (Rp)",
-      "Bukti Pengeluaran",
+      "Bukti Pengeluaran (Klik untuk membuka foto)",
       "Tanggal Dibuat"
     ];
 
@@ -3761,7 +3761,9 @@ app.get("/api/cash/export", requireFinance, async (req, res) => {
         infoIuranExport.get(iuranIdDariKeterangan(row.keterangan))?.nama_warga || "",
         keteranganKasRapi(row, infoIuranExport.get(iuranIdDariKeterangan(row.keterangan))),
         jumlah,
-        row.bukti_path || "",
+        row.bukti_path && jenis.includes("keluar")
+          ? `https://rt-kita-tbk.vercel.app/api/cash/proof/${encodeURIComponent(row.id)}`
+          : "",
         row.created_at || ""
       ];
     });
@@ -3781,17 +3783,23 @@ app.get("/api/cash/export", requireFinance, async (req, res) => {
       ["Dana Kas RT", "", "", "", "", "", saldoKategori["Kas RT"]]
     ];
 
-  const csv = [
-  header,
-  ...csvRows
-]
+  // Kolom tautan foto adalah formula HYPERLINK yang dibentuk dari URL
+  // aplikasi sendiri (bukan input pengguna), sehingga Excel menampilkan
+  // teks "Buka Foto" yang dapat diklik. URL tetap dilindungi sesi login.
+  const csvHyperlinkCell = url => {
+    if (!url) return '""';
+    const formula = `=HYPERLINK("${String(url).replace(/"/g, '""')}","📷 Buka Foto")`;
+    return '"' + formula.replace(/"/g, '""') + '"';
+  };
 
-.map(row =>
-  row.map(value =>
-    csvCell(value)
-  ).join(",")
-)
-.join("\r\n");
+  const csv = [
+    header.map(value => csvCell(value)).join(","),
+    ...csvRows.map(row =>
+      row.map((value, index) =>
+        index === 7 ? csvHyperlinkCell(value) : csvCell(value)
+      ).join(",")
+    )
+  ].join("\r\n");
 
 
     res.setHeader(
