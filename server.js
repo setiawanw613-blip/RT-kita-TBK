@@ -3682,7 +3682,36 @@ app.get("/api/cash/export", requireFinance, async (req, res) => {
         "select=id,tanggal,jenis,keterangan,jumlah,kategori,bukti_path,created_at&order=created_at.desc"
     });
 
-    const rows = Array.isArray(data) ? data : [];
+    const semuaRows = Array.isArray(data) ? data : [];
+    const filterJenis = String(req.query?.jenis || "").trim().toLowerCase();
+    const filterKategori = String(req.query?.kategori || "").trim();
+
+    if (filterJenis && !["masuk", "keluar"].includes(filterJenis)) {
+      return res.status(400).json({ ok: false, message: "Filter jenis transaksi tidak valid." });
+    }
+
+    const rows = semuaRows.filter(row => {
+      const jenisRow = String(row.jenis || "").trim().toLowerCase();
+      const kategoriAsli = String(row.kategori || "").trim();
+      const keterangan = String(row.keterangan || "").toLowerCase();
+      let kategoriRow = kategoriAsli;
+
+      // Samakan fallback kategori transaksi lama dengan filter yang tampil di aplikasi.
+      if (!kategoriRow || ["Iuran Warga", "Pemasukan Lainnya", "Pengeluaran", "Lainnya"].includes(kategoriRow)) {
+        if (keterangan.includes("keamanan")) kategoriRow = "Keamanan";
+        else if (keterangan.includes("sampah")) kategoriRow = "Sampah";
+        else if (keterangan.includes("kas rt")) kategoriRow = "Kas RT";
+        else if (kategoriAsli) kategoriRow = kategoriAsli;
+        else if (keterangan.includes("kegiatan")) kategoriRow = "Kegiatan RT";
+        else if (keterangan.includes("sarana") || keterangan.includes("prasarana")) kategoriRow = "Sarana/Prasarana";
+        else kategoriRow = jenisRow === "masuk" ? "Pemasukan Lainnya" : "Pengeluaran";
+      }
+
+      const cocokJenis = !filterJenis || jenisRow === filterJenis;
+      const cocokKategori = !filterKategori || kategoriRow === filterKategori;
+      return cocokJenis && cocokKategori;
+    });
+
     const infoIuranExport = await infoIuranUntukKas(rows);
 
     const header = [
@@ -3773,7 +3802,7 @@ app.get("/api/cash/export", requireFinance, async (req, res) => {
 
     res.setHeader(
       "Content-Disposition",
-      'attachment; filename="kas-rt-kita.csv"'
+      `attachment; filename="kas-rt-${filterJenis === "keluar" ? "pengeluaran" : filterJenis === "masuk" ? "pemasukan" : "kita"}.csv"`
     );
 
     res.send("﻿" + csv);

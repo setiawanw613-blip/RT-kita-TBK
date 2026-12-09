@@ -3601,7 +3601,7 @@ async function cash(){
         <option value="Kegiatan RT">Kegiatan RT</option>
         <option value="Sarana/Prasarana">Sarana/Prasarana</option>
         <option value="Pemasukan Lainnya">Pemasukan Lainnya</option>
-<option value="Pengeluaran">Pengeluaran</option>
+
       </select>
 
       <button
@@ -3609,7 +3609,7 @@ async function cash(){
         style="margin-top:12px"
         onclick="exportCash()"
       >
-        📥 Export Kas RT
+        📥 Export sesuai filter
       </button>
     </div>
 
@@ -4094,7 +4094,19 @@ function lihatBuktiCash(id){
 
 
 function exportCash(){
-  window.location.href="/api/cash/export";
+  const jenis = document.getElementById("cashTypeFilter")?.value || "";
+  const kategori = document.getElementById("cashCategoryFilter")?.value || "";
+  const params = new URLSearchParams();
+
+  if (jenis === "masuk" || jenis === "keluar") {
+    params.set("jenis", jenis);
+  }
+  if (kategori) {
+    params.set("kategori", kategori);
+  }
+
+  const query = params.toString();
+  window.location.href = "/api/cash/export" + (query ? "?" + query : "");
 }
 function addCash(){
   layout("Catat Transaksi Kas",`
