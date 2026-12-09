@@ -1164,7 +1164,7 @@ async function catatPenerimaanTunaiGang(){
       "<div class='card'><p>Catat hanya setelah uang tunai benar-benar diterima. Catatan ini belum menambah Kas RT dan belum melunasi iuran.</p>"+
       "<label>Nama warga di gang "+esc(currentUser?.gang||"")+"</label><select id='gangTunaiWarga' required>"+(options||"<option value=''>Belum ada warga aktif di gang ini</option>")+"</select>"+
       "<label>Bulan iuran</label><input id='gangTunaiBulan' type='month' min=\"2026-12\" value='"+month+"'>"+
-      "<div class='card' style='background:#f4f8ff'><b>Uang diterima</b><div style='font-size:26px;font-weight:800;color:#1267c9'>Rp35.000</div><small class='muted'>Keamanan Rp15.000 · Sampah Rp12.000 · Kas RT Rp8.000</small></div>"+
+      "<div class='card' style='background:#f4f8ff'><b>Uang diterima</b><div style='font-size:26px;font-weight:800;color:#1267c9'>Rp35.000</div><small class='muted'>Keamanan Rp15.000 · Sampah Rp15.000 · Kas RT Rp5.000</small></div>"+
       "<label><input id='gangTunaiConfirm' type='checkbox' style='width:auto'> Saya memastikan uang Rp35.000 sudah diterima tunai.</label>"+
       "<button class='btn' id='gangTunaiSave' onclick='simpanPenerimaanTunaiGang()' "+(pilihan.length?"":"disabled")+">Simpan Penerimaan</button>"+
       "<button class='btn secondary' onclick='wargaHome()'>Kembali</button></div><div id='gangTunaiReceipt'></div>");
@@ -1213,7 +1213,7 @@ async function buatSetoranGang(){
     layout("Setoran QRIS ke Bendahara",
       "<div class='card'><p>Catatan penerimaan tunai tetap tersimpan. Setoran QRIS ke Bendahara sementara dikunci sampai rekening RT dan aktivasi Midtrans siap.</p>"+
       "<label>Penerimaan tunai</label><select id='gangPenerimaan' required>"+(options||"<option value=''>Tidak ada penerimaan menunggu setoran</option>")+"</select>"+
-      "<div class='card' style='background:#f4f8ff'><b>Total setoran</b><div style='font-size:26px;font-weight:800;color:#1267c9'>Rp35.000</div><small class='muted'>Keamanan Rp15.000 · Sampah Rp12.000 · Kas RT Rp8.000</small></div>"+
+      "<div class='card' style='background:#f4f8ff'><b>Total setoran</b><div style='font-size:26px;font-weight:800;color:#1267c9'>Rp35.000</div><small class='muted'>Keamanan Rp15.000 · Sampah Rp15.000 · Kas RT Rp5.000</small></div>"+
       "<button class='btn' id='gangCreateQris' type='button' disabled aria-disabled='true' title='Setoran QRIS akan dibuka setelah rekening RT dan aktivasi Midtrans siap' style='opacity:.6;cursor:not-allowed'>QRIS Setoran (sementara dikunci)</button>"+
       "<button class='btn secondary' onclick='wargaHome()'>Kembali</button></div><div id='gangQrisResult'></div>");
   }catch(e){alert(e.message||"Gagal memuat penerimaan tunai.");}
@@ -4812,6 +4812,21 @@ function unduhTandaTerimaAdmin(id){ if(!/^\d+$/.test(String(id||""))){alert("ID 
 
 async function iuranAdmin(filter = "all"){
   try{
+    if(filter === "ketua_gang_tunai"){
+      if(currentUser?.role !== "admin"){ throw new Error("Menu ini khusus Ketua RT."); }
+      const receipts=await api("/api/iuran/penerimaan-ketua-gang");
+      const rows=Array.isArray(receipts)?receipts:[];
+      let html='<div class="card"><h2>💵 Penerimaan Tunai Ketua Gang</h2><p class="muted">Riwayat penerimaan yang dicatat Ketua Gang sendiri maupun dicatat Ketua RT atas nama Ketua Gang. Catatan ini belum melunasi iuran dan belum menambah Kas RT.</p><button class="btn" style="width:100%" onclick="formCatatPenerimaanKetuaGang()">+ Catat atas Nama Ketua Gang</button></div>';
+      if(!rows.length) html+='<div class="card">Belum ada penerimaan tunai Ketua Gang.</div>';
+      rows.forEach(row=>{
+        const status=row.status==="disetorkan"?"Disetorkan":row.status==="menunggu_setoran"?"Menunggu Setoran":"Diterima — Menunggu Setoran";
+        html+='<div class="card"><b>'+esc(row.nama_warga||"Warga")+'</b><div>Gang: '+esc(row.gang||"-")+' · Alamat: '+esc(row.alamat||"-")+'</div><div>Bulan: '+esc(String(row.bulan||"").slice(0,7))+'</div><div>Nominal: <b>'+rupiah(row.total_amount||35000)+'</b></div><div>Ketua Gang penerima: <b>'+esc(row.petugas_nama||"-")+'</b></div><div>Dicatat oleh: <b>'+esc(row.dicatat_oleh_nama||row.petugas_nama||"-")+'</b></div><div>Status: <b>'+esc(status)+'</b></div><div class="muted">Diterima: '+(row.diterima_at?esc(new Date(row.diterima_at).toLocaleString("id-ID")):"-")+'</div>'+(row.disetorkan_at?'<div class="muted">Disetorkan: '+esc(new Date(row.disetorkan_at).toLocaleString("id-ID"))+'</div>':"")+'</div>';
+      });
+      html+='<button class="btn secondary" onclick="iuranAdmin()">Kembali ke Riwayat Iuran</button>';
+      layout("Penerimaan Tunai Ketua Gang",html);
+      return;
+    }
+
     const data=await api("/api/iuran");
     const rows=Array.isArray(data)?data:[];
     const filtered=rows.filter(item=>{
@@ -4820,39 +4835,80 @@ async function iuranAdmin(filter = "all"){
       if(filter==="warga")return jalur!=="ketua_gang_qris";
       return true;
     });
-    let html=`
-      <div class="card">
-        <h2>💳 Riwayat Iuran Warga</h2>
-        <p class="muted">Ketua RT dan Bendahara dapat memeriksa transaksi QRIS di GoPay Merchant, mencatat penerimaan tunai, serta memverifikasi iuran. Cocokkan nominal dan transaksi masuk terlebih dahulu sebelum menekan tombol verifikasi. Jangan verifikasi hanya berdasarkan tangkapan layar warga.</p>
-        <button class="btn" style="width:100%;margin:8px 0" onclick="terimaIuranDoorToDoor()">+ Catat Iuran Door to Door</button>
-        <p class="muted">Pilih sumber pembayaran untuk memisahkan pembayaran langsung warga dan setoran QRIS Ketua Gang.</p>
-        <div style="display:flex;gap:7px;flex-wrap:wrap">
-          <button class="btn ${filter==="all"?"":"secondary"}" onclick="iuranAdmin('all')">Semua</button>
-          <button class="btn ${filter==="warga"?"":"secondary"}" onclick="iuranAdmin('warga')">Pembayaran Warga</button>
-          <button class="btn ${filter==="ketua_gang"?"":"secondary"}" onclick="iuranAdmin('ketua_gang')">QRIS Ketua Gang</button>
-        </div>
-      </div>`;
+    let html='<div class="card"><h2>💳 Riwayat Iuran Warga</h2><p class="muted">Ketua RT dan Bendahara dapat memeriksa transaksi QRIS di GoPay Merchant, mencatat penerimaan tunai, serta memverifikasi iuran. Cocokkan nominal dan transaksi masuk terlebih dahulu sebelum menekan tombol verifikasi. Jangan verifikasi hanya berdasarkan tangkapan layar warga.</p><button class="btn" style="width:100%;margin:8px 0" onclick="terimaIuranDoorToDoor()">+ Catat Iuran Door to Door</button>';
+    if(currentUser?.role==="admin"){
+      html+='<button class="btn secondary" style="width:100%;margin:0 0 10px" onclick="formCatatPenerimaanKetuaGang()">+ Catat Penerimaan atas Nama Ketua Gang</button>';
+    }
+    html+='<p class="muted">Pilih sumber pembayaran untuk memisahkan pembayaran langsung warga dan setoran QRIS Ketua Gang.</p><div style="display:flex;gap:7px;flex-wrap:wrap"><button class="btn '+(filter==="all"?"":"secondary")+'" onclick="iuranAdmin(\\'all\\')">Semua</button><button class="btn '+(filter==="warga"?"":"secondary")+'" onclick="iuranAdmin(\\'warga\\')">Pembayaran Warga</button><button class="btn '+(filter==="ketua_gang"?"":"secondary")+'" onclick="iuranAdmin(\\'ketua_gang\\')">QRIS Ketua Gang</button>';
+    if(currentUser?.role==="admin"){
+      html+='<button class="btn '+(filter==="ketua_gang_tunai"?"":"secondary")+'" onclick="iuranAdmin(\\'ketua_gang_tunai\\')">Tunai Ketua Gang</button>';
+    }
+    html+='</div></div>';
     if(!filtered.length){
-      html+=`<div class="card"><p>Belum ada riwayat pada kategori ini.</p></div>`;
+      html+='<div class="card"><p>Belum ada riwayat pada kategori ini.</p></div>';
     }else{
       filtered.forEach(item=>{
         const jalur=item.jalur_pembayaran||"warga_qris";
-        html+=`<div class="card">
-          <b>${esc(item.nama_warga||("Warga ID: "+(item.warga_id||"-")))}</b>
-          <div>Bulan: ${item.bulan?esc(new Date(String(item.bulan).slice(0,10)+"T00:00:00").toLocaleDateString("id-ID",{month:"long",year:"numeric"})):"-"}</div>
-          <div>Total: ${rupiah(item.total_amount||0)}</div>
-          <div>Jalur: <b>${jalur==="ketua_gang_qris"?"QRIS melalui Ketua Gang":jalur==="tunai_door_to_door"?"Tunai door to door":jalur==="gopay_qris_manual"?"QRIS GoPay Merchant (cek manual)":"Pembayaran langsung oleh warga"}</b></div>
-          ${(jalur==="ketua_gang_qris"||jalur==="tunai_door_to_door")?`<div>Pengurus penerima/penyetor: <b>${esc(item.disetorkan_oleh_nama||"-")}</b></div>`:""}
-          <div>Status: <span class="badge">${esc(item.status==="lunas"?"Lunas":item.status==="menunggu_verifikasi"?(String(item.bukti_transfer||"").startsWith("MIDTRANS:")?"Menunggu pembayaran":"Menunggu verifikasi"):item.status||"Belum lunas")}</span></div>
-          ${item.midtrans_settlement_at?`<div class="muted">Konfirmasi Midtrans: ${esc(new Date(item.midtrans_settlement_at).toLocaleString("id-ID"))}</div>`:""}
-          ${item.status==="menunggu_verifikasi"&&!String(item.bukti_transfer||"").startsWith("MIDTRANS:")?`<button class="btn" onclick="verifikasiIuran('${item.id}')">${jalur==="gopay_qris_manual"?"✓ Verifikasi setelah cek GoPay Merchant":"Verifikasi pembayaran manual"}</button>`:""}
-          ${item.status==="lunas"?`<button class="btn secondary" style="width:100%;margin-top:8px" onclick="unduhTandaTerimaAdmin(${Number(item.id)})">↓ Unduh PDF Tanda Terima</button>`:""}
-        </div>`;
+        html+='<div class="card"><b>'+esc(item.nama_warga||("Warga ID: "+(item.warga_id||"-")))+'</b><div>Bulan: '+(item.bulan?esc(new Date(String(item.bulan).slice(0,10)+"T00:00:00").toLocaleDateString("id-ID",{month:"long",year:"numeric"})):"-")+'</div><div>Total: '+rupiah(item.total_amount||0)+'</div><div>Jalur: <b>'+(jalur==="ketua_gang_qris"?"QRIS melalui Ketua Gang":jalur==="tunai_door_to_door"?"Tunai door to door":jalur==="gopay_qris_manual"?"QRIS GoPay Merchant (cek manual)":"Pembayaran langsung oleh warga")+'</b></div>'+((jalur==="ketua_gang_qris"||jalur==="tunai_door_to_door")?'<div>Pengurus penerima/penyetor: <b>'+esc(item.disetorkan_oleh_nama||"-")+'</b></div>':"")+'<div>Status: <span class="badge">'+esc(item.status==="lunas"?"Lunas":item.status==="menunggu_verifikasi"?(String(item.bukti_transfer||"").startsWith("MIDTRANS:")?"Menunggu pembayaran":"Menunggu verifikasi"):item.status||"Belum lunas")+'</span></div>'+(item.midtrans_settlement_at?'<div class="muted">Konfirmasi Midtrans: '+esc(new Date(item.midtrans_settlement_at).toLocaleString("id-ID"))+'</div>':"")+(item.status==="menunggu_verifikasi"&&!String(item.bukti_transfer||"").startsWith("MIDTRANS:")?'<button class="btn" onclick="verifikasiIuran(\\''+String(item.id)+'\\')">'+(jalur==="gopay_qris_manual"?"✓ Verifikasi setelah cek GoPay Merchant":"Verifikasi pembayaran manual")+'</button>':"")+(item.status==="lunas"?'<button class="btn secondary" style="width:100%;margin-top:8px" onclick="unduhTandaTerimaAdmin('+Number(item.id)+')">↓ Unduh PDF Tanda Terima</button>':"")+'</div>';
       });
     }
     layout("Iuran Warga",html);
   }catch(e){alert(e.message||"Gagal mengambil data iuran");}
 }
+
+window._rtKetuaGangOptions=[];
+window._rtWargaIuranOptions=[];
+
+function filterWargaPenerimaanKetuaGang(){
+  const lead=document.getElementById("rtPenerimaanKetuaGang");
+  const warga=document.getElementById("rtPenerimaanWarga");
+  if(!lead||!warga)return;
+  const selected=window._rtKetuaGangOptions.find(x=>String(x.id)===String(lead.value));
+  const gang=String(selected?.gang||"").trim().toLowerCase();
+  const rows=window._rtWargaIuranOptions.filter(x=>String(x.gang||"").trim().toLowerCase()===gang);
+  warga.innerHTML=rows.map(x=>'<option value="'+Number(x.id)+'">'+esc(x.nama_lengkap)+' · '+esc(x.alamat||"")+'</option>').join("")||'<option value="">Tidak ada warga aktif pada gang ini</option>';
+}
+
+async function formCatatPenerimaanKetuaGang(){
+  try{
+    if(currentUser?.role!=="admin")throw new Error("Pencatatan atas nama Ketua Gang hanya dapat dilakukan Ketua RT.");
+    const results=await Promise.all([
+      api("/api/iuran/daftar-ketua-gang"),
+      api("/api/iuran/daftar-warga")
+    ]);
+    window._rtKetuaGangOptions=Array.isArray(results[0])?results[0]:[];
+    window._rtWargaIuranOptions=Array.isArray(results[1])?results[1]:[];
+    const leads=window._rtKetuaGangOptions;
+    const now=new Date();
+    const current=now.getFullYear()+"-"+String(now.getMonth()+1).padStart(2,"0");
+    const month=current<"2026-12"?"2026-12":current;
+    const leadOptions=leads.map(x=>'<option value="'+Number(x.id)+'">'+esc(x.nama_lengkap)+' · '+esc(x.gang)+'</option>').join("");
+    const html='<div class="card"><h2>💵 Catat Penerimaan atas Nama Ketua Gang</h2><p class="muted">Gunakan jika Ketua RT menerima atau mencatat konfirmasi bahwa Ketua Gang telah menerima uang tunai dari warga. Pilih Ketua Gang dan warga dari gang yang sama.</p><label>Ketua Gang penerima</label><select id="rtPenerimaanKetuaGang" onchange="filterWargaPenerimaanKetuaGang()" required>'+leadOptions+'</select><label>Nama warga</label><select id="rtPenerimaanWarga" required></select><label>Bulan iuran</label><input id="rtPenerimaanBulan" type="month" min="2026-12" value="'+month+'" required><div class="card" style="background:#f4f8ff"><b>Nominal penerimaan</b><div style="font-size:25px;font-weight:800;color:#1267c9">Rp35.000</div><small>Keamanan Rp15.000 · Sampah Rp15.000 · Kas RT Rp5.000</small></div><label><input id="rtPenerimaanConfirm" type="checkbox" style="width:auto"> Saya memastikan uang tunai Rp35.000 sudah diterima oleh Ketua Gang yang dipilih.</label><p class="muted">Catatan akan masuk ke Riwayat Tunai Ketua Gang. Belum melunasi iuran dan belum menambah Kas RT.</p><button class="btn" id="rtPenerimaanSave" onclick="simpanPenerimaanKetuaGangOlehRT()" '+(leads.length?"":"disabled")+'>Simpan Penerimaan</button><button class="btn secondary" onclick="iuranAdmin()">Kembali</button></div>';
+    layout("Catat Penerimaan Ketua Gang",html);
+    filterWargaPenerimaanKetuaGang();
+    if(!leads.length)alert("Belum ada akun Ketua Gang aktif dengan wilayah tugas yang ditetapkan.");
+  }catch(e){alert(e.message||"Gagal memuat data Ketua Gang.");}
+}
+
+async function simpanPenerimaanKetuaGangOlehRT(){
+  const button=document.getElementById("rtPenerimaanSave");
+  const ketuaGangId=document.getElementById("rtPenerimaanKetuaGang")?.value;
+  const wargaId=document.getElementById("rtPenerimaanWarga")?.value;
+  const bulan=document.getElementById("rtPenerimaanBulan")?.value;
+  if(!ketuaGangId||!wargaId||!bulan){alert("Pilih Ketua Gang, warga, dan bulan iuran.");return;}
+  if(!document.getElementById("rtPenerimaanConfirm")?.checked){alert("Konfirmasi bahwa uang tunai benar-benar sudah diterima oleh Ketua Gang.");return;}
+  if(!confirm("Catat penerimaan tunai Rp35.000 dari warga untuk "+bulan+" atas nama Ketua Gang yang dipilih? Catatan belum melunasi iuran dan belum menambah Kas RT."))return;
+  if(button){button.disabled=true;button.textContent="Menyimpan...";}
+  try{
+    const result=await api("/api/iuran/penerimaan-ketua-gang",{method:"POST",body:JSON.stringify({ketua_gang_id:ketuaGangId,warga_id:wargaId,bulan,uang_diterima:true})});
+    if(!result?.ok||!result?.data)throw new Error(result?.message||"Penerimaan belum berhasil dicatat.");
+    const row=result.data;
+    const html='<div class="card" style="max-width:560px;margin:0 auto;border:1px solid #667085"><div style="text-align:center"><h2>TANDA TERIMA PENERIMAAN IURAN</h2><b>RT 004 / RW 01 — TAMAN BALI KAHURIPAN</b></div><hr><div>No. Bukti: <b>RTTBK-GANG-'+Number(row.id)+'</b></div><div>Nama warga: <b>'+esc(row.nama_warga)+'</b></div><div>Gang: '+esc(row.gang)+'</div><div>Alamat: '+esc(row.alamat||"-")+'</div><div>Bulan: <b>'+esc(row.bulan)+'</b></div><div>Jumlah diterima: <b>Rp35.000</b></div><div>Rincian: Keamanan Rp15.000 · Sampah Rp15.000 · Kas RT Rp5.000</div><div>Ketua Gang penerima: <b>'+esc(row.petugas_nama)+'</b></div><div>Dicatat oleh Ketua RT: <b>'+esc(row.dicatat_oleh_nama)+'</b></div><div>Status: <b>Diterima — Menunggu Setoran</b></div><hr><p class="muted">Bukti penerimaan tunai. Belum merupakan bukti pelunasan iuran atau setoran Kas RT.</p><button class="btn" onclick="window.print()">Cetak Tanda Terima</button><button class="btn secondary" onclick="iuranAdmin(\\'ketua_gang_tunai\\')">Buka Riwayat Tunai Ketua Gang</button></div>';
+    layout("Bukti Penerimaan Ketua Gang",html);
+  }catch(e){alert(e.message||"Gagal mencatat penerimaan.");}
+  finally{if(button){button.disabled=false;button.textContent="Simpan Penerimaan";}}
+}
+
 async function terimaIuranDoorToDoor(){
   try {
     const warga = await api("/api/iuran/daftar-warga");
@@ -4878,7 +4934,7 @@ async function simpanIuranDoorToDoor(){
     const result = await api("/api/iuran/terima-tunai", {method:"POST", body:JSON.stringify({warga_id:wargaId,bulan})});
     if (!result?.ok || !result?.data) throw new Error(result?.message || "Pembayaran belum berhasil dicatat.");
     const d = result.data;
-    const html = '<div class="card" style="max-width:560px;margin:0 auto;border:1px solid #667085"><div style="text-align:center"><h2 style="margin-bottom:4px">BUKTI PEMBAYARAN IURAN</h2><b>RT 004 / RW 01 – TAMAN BALI KAHURIPAN</b></div><hr><div>No. Bukti: <b>RTTBK-' + String(d.id).padStart(5,"0") + '</b></div><div>Nama warga: <b>' + esc(d.nama_warga) + '</b></div><div>Gang: <b>' + esc(d.gang || "-") + '</b></div><div>Alamat: ' + esc(d.alamat || "-") + '</div><div>Bulan: <b>' + esc(d.bulan) + '</b></div><div>Jumlah diterima: <b>Rp35.000</b></div><div>Rincian: Keamanan Rp15.000 · Sampah Rp12.000 · Kas RT Rp8.000</div><div>Status: <b style="color:#16803c">LUNAS — TUNAI</b></div><div>Petugas penerima: <b>' + esc(d.disetorkan_oleh_nama) + '</b></div><div>Tanggal: ' + esc(new Date(d.dibayar_at).toLocaleString("id-ID")) + '</div><hr><div style="display:flex;justify-content:space-between;gap:20px;text-align:center;margin-top:22px"><div style="flex:1">Petugas penerima<br><br><br>(________________)</div><div style="flex:1">Warga<br><br><br>(________________)</div></div><p style="text-align:center;font-size:12px">Terima kasih atas pembayaran iuran warga.</p></div><button class="btn" onclick="window.print()">Cetak Tanda Terima</button><button class="btn secondary" onclick="iuranAdmin()">Kembali ke Riwayat Iuran</button>';
+    const html = '<div class="card" style="max-width:560px;margin:0 auto;border:1px solid #667085"><div style="text-align:center"><h2 style="margin-bottom:4px">BUKTI PEMBAYARAN IURAN</h2><b>RT 004 / RW 01 – TAMAN BALI KAHURIPAN</b></div><hr><div>No. Bukti: <b>RTTBK-' + String(d.id).padStart(5,"0") + '</b></div><div>Nama warga: <b>' + esc(d.nama_warga) + '</b></div><div>Gang: <b>' + esc(d.gang || "-") + '</b></div><div>Alamat: ' + esc(d.alamat || "-") + '</div><div>Bulan: <b>' + esc(d.bulan) + '</b></div><div>Jumlah diterima: <b>Rp35.000</b></div><div>Rincian: Keamanan Rp15.000 · Sampah Rp15.000 · Kas RT Rp5.000</div><div>Status: <b style="color:#16803c">LUNAS — TUNAI</b></div><div>Petugas penerima: <b>' + esc(d.disetorkan_oleh_nama) + '</b></div><div>Tanggal: ' + esc(new Date(d.dibayar_at).toLocaleString("id-ID")) + '</div><hr><div style="display:flex;justify-content:space-between;gap:20px;text-align:center;margin-top:22px"><div style="flex:1">Petugas penerima<br><br><br>(________________)</div><div style="flex:1">Warga<br><br><br>(________________)</div></div><p style="text-align:center;font-size:12px">Terima kasih atas pembayaran iuran warga.</p></div><button class="btn" onclick="window.print()">Cetak Tanda Terima</button><button class="btn secondary" onclick="iuranAdmin()">Kembali ke Riwayat Iuran</button>';
     layout("Bukti Penerimaan Iuran", html);
   } catch(e) { alert(e.message || "Gagal mencatat pembayaran."); }
   finally { if (button) { button.disabled = false; button.textContent = "✓ Uang Diterima & Simpan"; } }
@@ -4912,7 +4968,7 @@ async function simpanIuranManualNonAplikasi(){
     const result=await api("/api/iuran/terima-tunai-manual",{method:"POST",body:JSON.stringify({nama_warga:nama,gang,alamat,bulan,metode_pembayaran:metode,referensi_merchant:referensi,sudah_cek_merchant:sudahCekMerchant})});
     if(!result?.ok || !result?.data) throw new Error(result?.message || "Pembayaran manual belum berhasil disimpan.");
     const d=result.data;
-    const html='<div class="card" style="max-width:560px;margin:0 auto;border:1px solid #667085"><div style="text-align:center"><h2 style="margin-bottom:4px">BUKTI PEMBAYARAN IURAN</h2><b>RT 004 / RW 01 – TAMAN BALI KAHURIPAN</b><p>WARGA NON-APLIKASI</p></div><hr><div>No. Bukti: <b>RTTBK-M' + String(d.id).padStart(5,"0") + '</b></div><div>Nama warga: <b>' + esc(d.nama_warga) + '</b></div><div>Gang: <b>' + esc(d.gang || "-") + '</b></div><div>Alamat: ' + esc(d.alamat || "-") + '</div><div>Bulan: <b>' + esc(d.bulan) + '</b></div><div>Jumlah diterima: <b>Rp35.000</b></div><div>Rincian: Keamanan Rp15.000 · Sampah Rp12.000 · Kas RT Rp8.000</div><div>Metode: <b>' + (d.metode_pembayaran === "qris" ? "QRIS KAS RT" : "TUNAI") + '</b></div>' + (d.referensi_merchant ? '<div>Referensi Merchant: <b>' + esc(d.referensi_merchant) + '</b></div>' : '') + '<div>Status: <b style="color:#16803c">' + esc(d.status) + '</b></div><div>Petugas penerima: <b>' + esc(d.petugas_nama) + '</b></div><div>Tanggal: ' + esc(new Date(d.dibayar_at).toLocaleString("id-ID")) + '</div><hr><div style="display:flex;justify-content:space-between;gap:20px;text-align:center;margin-top:22px"><div style="flex:1">Petugas penerima<br><br><br>(________________)</div><div style="flex:1">Warga<br><br><br>(________________)</div></div><p style="text-align:center;font-size:12px">Terima kasih atas pembayaran iuran warga.</p></div><button class="btn" onclick="window.print()">Cetak Tanda Terima</button><button class="btn secondary" onclick="riwayatIuranManual()">Lihat Riwayat Manual</button>';
+    const html='<div class="card" style="max-width:560px;margin:0 auto;border:1px solid #667085"><div style="text-align:center"><h2 style="margin-bottom:4px">BUKTI PEMBAYARAN IURAN</h2><b>RT 004 / RW 01 – TAMAN BALI KAHURIPAN</b><p>WARGA NON-APLIKASI</p></div><hr><div>No. Bukti: <b>RTTBK-M' + String(d.id).padStart(5,"0") + '</b></div><div>Nama warga: <b>' + esc(d.nama_warga) + '</b></div><div>Gang: <b>' + esc(d.gang || "-") + '</b></div><div>Alamat: ' + esc(d.alamat || "-") + '</div><div>Bulan: <b>' + esc(d.bulan) + '</b></div><div>Jumlah diterima: <b>Rp35.000</b></div><div>Rincian: Keamanan Rp15.000 · Sampah Rp15.000 · Kas RT Rp5.000</div><div>Metode: <b>' + (d.metode_pembayaran === "qris" ? "QRIS KAS RT" : "TUNAI") + '</b></div>' + (d.referensi_merchant ? '<div>Referensi Merchant: <b>' + esc(d.referensi_merchant) + '</b></div>' : '') + '<div>Status: <b style="color:#16803c">' + esc(d.status) + '</b></div><div>Petugas penerima: <b>' + esc(d.petugas_nama) + '</b></div><div>Tanggal: ' + esc(new Date(d.dibayar_at).toLocaleString("id-ID")) + '</div><hr><div style="display:flex;justify-content:space-between;gap:20px;text-align:center;margin-top:22px"><div style="flex:1">Petugas penerima<br><br><br>(________________)</div><div style="flex:1">Warga<br><br><br>(________________)</div></div><p style="text-align:center;font-size:12px">Terima kasih atas pembayaran iuran warga.</p></div><button class="btn" onclick="window.print()">Cetak Tanda Terima</button><button class="btn secondary" onclick="riwayatIuranManual()">Lihat Riwayat Manual</button>';
     layout("Bukti Iuran Manual",html);
   }catch(e){alert(e.message || "Gagal menyimpan pembayaran manual.");}
   finally{if(button){button.disabled=false;button.textContent="✓ Uang Diterima & Simpan";}}
@@ -5111,7 +5167,7 @@ async function cetakBuktiIuran(id){
       <div>Nama warga: <b>${esc(currentUser?.nama || currentUser?.nama_lengkap || "Warga")}</b></div>
       <div>Bulan iuran: <b>${esc(bulan)}</b></div>
       <div>Jumlah diterima: <b>${rupiah(row.total_amount || 35000)}</b></div>
-      <div>Rincian: Keamanan Rp15.000 · Sampah Rp12.000 · Kas RT Rp8.000</div>
+      <div>Rincian: Keamanan Rp15.000 · Sampah Rp15.000 · Kas RT Rp5.000</div>
       <div>Metode: <b>${esc(metode)}</b></div>
       <div>Status: <b style="color:#16803c">LUNAS</b></div>
       <div>Tanggal pembayaran: <b>${esc(tanggal)}</b></div>
