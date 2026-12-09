@@ -976,7 +976,7 @@ if(role==="warga"){
 }
 
 function registerWargaKetuaRT(){
-  if(!["admin","bendahara","sekretaris"].includes(currentUser?.role)){alert("Menu ini khusus Ketua RT.");return;}
+  if(currentUser?.role!=="admin"){alert("Menu ini khusus Ketua RT.");return;}
   renderFormDaftarWarga(true);
 }
 
@@ -1136,7 +1136,7 @@ async function logout(){
 
 function renderHomeByRole(){
   if(currentUser?.role==="warga" || currentUser?.role==="ketua_gang")return wargaHome();
-  if(["admin","bendahara","sekretaris"].includes(currentUser?.role))return adminHome();
+  if(currentUser?.role==="admin")return adminHome();
   if(["bendahara","sekretaris"].includes(currentUser?.role))return staffHome();
   loginPage("Jenis akun tidak dikenali");
 }
