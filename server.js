@@ -351,7 +351,7 @@ for (const iuran of rows) {
       const kategoriKas = [
         {
           kategori: "Sampah",
-          jumlah: 15000,
+          jumlah: 12000,
           keterangan: `Sampah dari iuran ${iuran.bulan} - iuran_id ${iuran.id}${iuran.jalur_pembayaran === "ketua_gang_qris" && iuran.disetorkan_oleh_nama ? " - disetorkan oleh " + iuran.disetorkan_oleh_nama : ""}`
         },
         {
@@ -361,7 +361,7 @@ for (const iuran of rows) {
         },
         {
           kategori: "Kas RT",
-          jumlah: 5000,
+          jumlah: 8000,
           keterangan: `Kas RT dari iuran ${iuran.bulan} - iuran_id ${iuran.id}${iuran.jalur_pembayaran === "ketua_gang_qris" && iuran.disetorkan_oleh_nama ? " - disetorkan oleh " + iuran.disetorkan_oleh_nama : ""}`
         }
       ];
