@@ -5116,7 +5116,7 @@ app.get("/api/my-iuran", requireWarga, async (req, res) => {
 
     const data = await supabaseRequest("iuran_warga", {
       query:
-        "select=id,warga_id,keluarga_id,bulan,status,total_amount,bukti_transfer,midtrans_notifikasi_at" +
+        "select=id,warga_id,keluarga_id,bulan,status,total_amount,bukti_transfer,midtrans_notifikasi_at,dibayar_at,diverifikasi_at,midtrans_settlement_at,jalur_pembayaran,disetorkan_oleh_nama" +
         scopeFilter +
         "&order=bulan.desc"
     });
