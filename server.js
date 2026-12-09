@@ -5274,7 +5274,7 @@ app.get("/api/iuran/:id/receipt.pdf", requireFinance, async (req,res)=>{
   const fields=[
    ["Nomor tanda terima",nomor],["Nama warga",w?.nama_lengkap||"Warga"],["Gang",w?.gang||"-"],["Alamat",w?.alamat||"-"],
    ["Bulan iuran",bulan],["Jumlah diterima","Rp"+Number(row.total_amount||35000).toLocaleString("id-ID")],
-   ["Rincian iuran","Keamanan Rp15.000 | Sampah Rp15.000 | Kas RT Rp5.000"],["Metode pembayaran",metode],
+   ["Rincian iuran","Keamanan Rp15.000 | Sampah Rp12.000 | Kas RT Rp8.000"],["Metode pembayaran",metode],
    ["Status","LUNAS"],["Tanggal pembayaran",tanggal]
   ];
   for(const f of fields){pdf.font("Helvetica-Bold").fontSize(10).text(f[0]+":",{continued:true});pdf.font("Helvetica").text("  "+String(f[1]||"-"));pdf.moveDown(.5);}
