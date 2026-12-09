@@ -1530,7 +1530,7 @@ app.get("/api/dashboard", requireAdmin, async (req, res) => {
     });
 
     const kas = await supabaseRequest("kas_rt", {
-      query: "select=jenis,jumlah&limit=1000"
+      query: "select=jenis,jumlah&kategori=eq.Kas%20RT&limit=1000"
     });
 
     const complaints = await supabaseRequest("notifikasi", {
