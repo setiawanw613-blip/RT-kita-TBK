@@ -3624,7 +3624,7 @@ async function cash(){
     try {
       const rekap = await api("/api/kas/rekap-pembayaran");
       const box = document.getElementById("cashPaidHouseholds");
-      if (box && rekap && !rekap.ok) box.textContent = "Rekap pembayaran belum dapat dimuat.";
+      if (box && rekap && rekap.ok === false) box.textContent = "Rekap pembayaran belum dapat dimuat.";
       else if (box && rekap) {
         const periodeLabel = new Date(rekap.periode + "-01T00:00:00").toLocaleDateString("id-ID",{month:"long",year:"numeric"});
         box.innerHTML = `
@@ -5584,7 +5584,7 @@ async function kasWarga(){
     try {
       const rekap = await api("/api/kas-warga/rekap-pembayaran");
       const el = document.getElementById("kasIuranRekap");
-      if (el && rekap && !rekap.ok) el.innerHTML = "<p class='muted'>Rekap pembayaran belum dapat dimuat.</p>";
+      if (el && rekap && rekap.ok === false) el.innerHTML = "<p class='muted'>Rekap pembayaran belum dapat dimuat.</p>";
       else if (el && rekap) {
         const periodeLabel = new Date(rekap.periode + "-01T00:00:00").toLocaleDateString("id-ID",{month:"long",year:"numeric"});
         el.innerHTML = `
