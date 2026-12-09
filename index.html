@@ -4918,14 +4918,14 @@ async function simpanIuranManualNonAplikasi(){
   finally{if(button){button.disabled=false;button.textContent="✓ Uang Diterima & Simpan";}}
 }
 
-async function riwayatIuranManual(){
+function unduhTandaTerimaManual(id){ if(!/^\\d+$/.test(String(id||""))){alert("ID tidak valid.");return;} window.location.href="/api/iuran/manual/"+encodeURIComponent(id)+"/receipt.pdf"; }\n\nasync function riwayatIuranManual(){
   try{
     const rows=await api("/api/iuran/riwayat-manual");
     const data=Array.isArray(rows)?rows:[];
     let html='<div class="card"><h2>Riwayat Iuran Warga Non-Aplikasi</h2><p class="muted">Catatan ini terpisah dari akun warga aplikasi. Pembayaran yang tercantum sudah dicocokkan petugas dan masuk ke kas RT.</p>';
     if(!data.length) html+='<p>Belum ada pembayaran manual.</p>';
     data.forEach(row=>{
-      html+='<div class="card"><b>'+esc(row.nama_warga)+'</b><div>'+esc(row.gang||"-")+' · '+esc(row.alamat||"-")+'</div><div>Bulan: '+esc(String(row.bulan||"").slice(0,7))+'</div><div>Jumlah: Rp'+Number(row.total_amount||35000).toLocaleString("id-ID")+'</div><div>Metode: <b>'+((row.metode_pembayaran||"tunai")==="qris"?"QRIS KAS RT":"TUNAI")+'</b></div>'+(row.referensi_merchant?'<div>Referensi GoPay Merchant: '+esc(row.referensi_merchant)+'</div>':'')+'<div>Status: <b style="color:#16803c">'+((row.status||"diterima_manual")==="diterima_manual"?"LUNAS":esc(row.status))+'</b></div><div>Petugas: '+esc(row.petugas_nama||"-")+'</div><div>Tanggal: '+esc(new Date(row.created_at).toLocaleString("id-ID"))+'</div></div>';
+      html+='<div class="card"><b>'+esc(row.nama_warga)+'</b><div>'+esc(row.gang||"-")+' · '+esc(row.alamat||"-")+'</div><div>Bulan: '+esc(String(row.bulan||"").slice(0,7))+'</div><div>Jumlah: Rp'+Number(row.total_amount||35000).toLocaleString("id-ID")+'</div><div>Metode: <b>'+((row.metode_pembayaran||"tunai")==="qris"?"QRIS KAS RT":"TUNAI")+'</b></div>'+(row.referensi_merchant?'<div>Referensi GoPay Merchant: '+esc(row.referensi_merchant)+'</div>':'')+'<div>Status: <b style="color:#16803c">'+((row.status||"diterima_manual")==="diterima_manual"?"LUNAS":esc(row.status))+'</b></div><div>Petugas: '+esc(row.petugas_nama||"-")+'</div><div>Tanggal: '+esc(new Date(row.created_at).toLocaleString("id-ID"))+'</div>'+(row.status==="diterima_manual"?'<button class="btn" onclick="unduhTandaTerimaManual('+Number(row.id)+')">⬇ Unduh / Cetak Tanda Terima PDF</button>':'')+'</div>';
     });
     html+='<button class="btn secondary" onclick="terimaIuranDoorToDoor()">Kembali</button></div>';
     layout("Riwayat Iuran Manual",html);

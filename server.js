@@ -5493,6 +5493,53 @@ app.get("/api/iuran/riwayat-manual", requireIuranStaff, async (req, res) => {
 
 
 
+/* PDF tanda terima untuk Riwayat Iuran Manual warga non-aplikasi. */
+app.get("/api/iuran/manual/:id/receipt.pdf", requireIuranStaff, async (req, res) => {
+  try {
+    const id = String(req.params.id || "");
+    if (!/^\\d+$/.test(id)) return res.status(400).json({ok:false,message:"ID tidak valid."});
+    const rows = await supabaseRequest("iuran_warga_manual", {
+      query:"select=id,nama_warga,gang,alamat,bulan,total_amount,status,metode_pembayaran,petugas_nama,created_at&id=eq." + encodeURIComponent(id) + "&limit=1"
+    });
+    const row = Array.isArray(rows) ? rows[0] : null;
+    if (!row) return res.status(404).json({ok:false,message:"Catatan pembayaran tidak ditemukan."});
+    if (row.status !== "diterima_manual") return res.status(409).json({ok:false,message:"Tanda terima hanya tersedia untuk pembayaran yang sudah diterima."});
+    const PDFDocument = require("pdfkit");
+    const nomor = "RTTBK-M-" + String(id).padStart(5,"0");
+    const bulan = row.bulan ? new Date(String(row.bulan).slice(0,10) + "T00:00:00").toLocaleDateString("id-ID",{month:"long",year:"numeric"}) : "-";
+    const tanggal = row.created_at ? new Date(row.created_at).toLocaleString("id-ID") : "-";
+    const metode = String(row.metode_pembayaran || "tunai").toLowerCase() === "qris" ? "QRIS" : "TUNAI";
+    res.setHeader("Content-Type","application/pdf");
+    res.setHeader("Content-Disposition",'attachment; filename="' + nomor + '.pdf"');
+    res.setHeader("Cache-Control","private, no-store");
+    const pdf = new PDFDocument({size:"A5",margin:36});
+    pdf.on("error", err => { console.error("MANUAL IURAN PDF ERROR:",err?.message||err); if(!res.headersSent) res.status(500); res.destroy(err); });
+    pdf.pipe(res);
+    pdf.font("Helvetica-Bold").fontSize(16).text("TANDA TERIMA PEMBAYARAN IURAN",{align:"center"});
+    pdf.moveDown(0.3);
+    pdf.font("Helvetica").fontSize(10).text("RT 004 / RW 01 · TAMAN BALI KAHURIPAN",{align:"center"});
+    pdf.moveDown(1);
+    pdf.font("Helvetica-Bold").fontSize(11).text("Nomor: " + nomor);
+    pdf.moveDown(0.8);
+    const line=(label,value)=>{pdf.font("Helvetica-Bold").fontSize(10).text(label,{continued:true});pdf.font("Helvetica").text("  " + String(value||"-"));pdf.moveDown(0.45);};
+    line("Telah diterima dari:",row.nama_warga);
+    line("Alamat:",[row.gang,row.alamat].filter(Boolean).join(" · "));
+    line("Bulan iuran:",bulan);
+    line("Jumlah:", "Rp" + Number(row.total_amount||0).toLocaleString("id-ID"));
+    line("Metode pembayaran:",metode);
+    line("Status:","LUNAS");
+    line("Petugas:",row.petugas_nama);
+    line("Tanggal:",tanggal);
+    pdf.moveDown(1.4);
+    pdf.font("Helvetica").fontSize(9).text("Terima kasih. Simpan tanda terima ini sebagai bukti pembayaran.",{align:"center"});
+    pdf.end();
+  } catch(error) {
+    console.error("MANUAL IURAN RECEIPT ERROR:",error?.message||error);
+    if(!res.headersSent) return res.status(500).json({ok:false,message:"Gagal membuat PDF tanda terima."});
+    return res.destroy(error);
+  }
+});
+
 /* SETORAN QRIS KETUA GANG ATAS NAMA WARGA */
 app.post("/api/ketua-gang/setor-qris", requireGangLead, async (req, res) => {
   return res.status(503).json({ok:false,message:"Setoran QRIS iuran sedang dikunci sementara menunggu rekening RT dan aktivasi Midtrans."});
