@@ -3561,6 +3561,7 @@ async function cash(){
     <div class="card" style="padding:14px;margin-bottom:12px">
       <h3 style="font-size:16px;margin:0 0 10px">💰 Saldo & Rincian Dana</h3>
       <div id="cashCategorySummary">Memuat saldo kas...</div>
+      <div id="cashLoanSummary" style="margin-top:12px">Memuat status pinjaman...</div>
     </div>
 
     <div class="card" style="padding:12px;margin-bottom:10px">
@@ -3645,6 +3646,43 @@ async function cash(){
     window._cashAdminRows =
       Array.isArray(data) ? data : [];
     renderCashMonthly();
+
+    // Lacak pinjaman keamanan November 2026 dari Kas RT.
+    // Pengembalian hanya dihitung jika pasangan transaksi tercatat:
+    // Kas RT = pemasukan dan Keamanan = pengeluaran dengan penanda yang sama.
+    const rowsPinjaman = window._cashAdminRows;
+    const penandaPinjaman = "pinjaman keamanan november 2026";
+    const transaksiPinjaman = rowsPinjaman.filter(x =>
+      String(x.description || x.keterangan || "").toLowerCase().includes(penandaPinjaman)
+    );
+    const pokokPinjaman = transaksiPinjaman
+      .filter(x => getCashCategory(x) === "Kas RT" && x.type === "keluar")
+      .reduce((sum, x) => sum + (Number(x.amount ?? x.jumlah) || 0), 0);
+    const totalKembaliKas = transaksiPinjaman
+      .filter(x => getCashCategory(x) === "Kas RT" && x.type === "masuk")
+      .reduce((sum, x) => sum + (Number(x.amount ?? x.jumlah) || 0), 0);
+    const totalKeluarKeamanan = transaksiPinjaman
+      .filter(x => getCashCategory(x) === "Keamanan" && x.type === "keluar")
+      .reduce((sum, x) => sum + (Number(x.amount ?? x.jumlah) || 0), 0);
+    const sudahDikembalikan = Math.min(totalKembaliKas, totalKeluarKeamanan, pokokPinjaman);
+    const sisaPinjaman = Math.max(0, pokokPinjaman - sudahDikembalikan);
+    const loanBox = document.getElementById("cashLoanSummary");
+    if (loanBox) {
+      loanBox.innerHTML = pokokPinjaman > 0 ? `
+        <div style="padding:13px;border:1px solid #f5d08a;background:#fffbeb;border-radius:13px">
+          <div style="font-size:13px;font-weight:800;color:#92400e">↔️ Pelacakan Pinjaman Kas RT untuk Keamanan</div>
+          <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px">
+            <div><div style="font-size:11px;color:#78350f">Pinjaman awal</div><b>${rupiah(pokokPinjaman)}</b></div>
+            <div><div style="font-size:11px;color:#78350f">Sudah dikembalikan</div><b>${rupiah(sudahDikembalikan)}</b></div>
+          </div>
+          <div style="margin-top:10px;padding-top:9px;border-top:1px solid #f5d08a;display:flex;justify-content:space-between;gap:8px;align-items:center">
+            <b style="font-size:12px;color:#78350f">Sisa pinjaman</b>
+            <b style="font-size:20px;color:#92400e">${rupiah(sisaPinjaman)}</b>
+          </div>
+          <div style="font-size:11px;font-weight:700;margin-top:6px;color:${sisaPinjaman === 0 ? "#166534" : "#92400e"}">${sisaPinjaman === 0 ? "✓ LUNAS" : "⏳ BELUM LUNAS"}</div>
+          <p style="font-size:10px;line-height:1.5;color:#78350f;margin:8px 0 0">Saat mengembalikan, catat dua transaksi dengan nominal sama: (1) Pengeluaran kategori Keamanan dan (2) Pemasukan kategori Kas RT. Gunakan keterangan yang memuat: <b>Pinjaman Keamanan November 2026</b>. Pengembalian dihitung hanya sebesar pasangan transaksi yang cocok, agar tidak dihitung ganda.</p>
+        </div>` : "";
+    }
 
     let masuk = 0;
     let keluar = 0;
