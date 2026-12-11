@@ -3652,9 +3652,11 @@ async function cash(){
     // Kas RT = pemasukan dan Keamanan = pengeluaran dengan penanda yang sama.
     const rowsPinjaman = window._cashAdminRows;
     const penandaPinjaman = "pinjaman keamanan november 2026";
-    const transaksiPinjaman = rowsPinjaman.filter(x =>
-      String(x.description || x.keterangan || "").toLowerCase().includes(penandaPinjaman)
-    );
+    const transaksiPinjaman = rowsPinjaman.filter(x => {
+      const keterangan = String(x.description || x.keterangan || "").toLowerCase();
+      return keterangan.includes(penandaPinjaman) ||
+        (keterangan.includes("pinjaman sementara dari kas rt") && keterangan.includes("november 2026"));
+    });
     const pokokPinjaman = transaksiPinjaman
       .filter(x => getCashCategory(x) === "Kas RT" && x.type === "keluar")
       .reduce((sum, x) => sum + (Number(x.amount ?? x.jumlah) || 0), 0);
