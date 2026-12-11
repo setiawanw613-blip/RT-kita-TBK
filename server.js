@@ -949,33 +949,27 @@ async function ambilNamaWarga(ids) {
 
 async function infoIuranUntukKas(rows) {
   const peta = new Map();
-  const ids = [...new Set(
-    rows
-      .map(r => (String(r.keterangan || "").match(/iuran_id\s+(\d+)/i) || [])[1])
-      .filter(Boolean)
-  )];
-  if (!ids.length) return peta;
+  const ambilId = pola => [...new Set(rows.map(r => (String(r.keterangan || "").match(pola) || [])[1]).filter(Boolean))];
+  const idsIuran = ambilId(/iuran_id\\s+(\\d+)/i);
+  const idsManual = ambilId(/iuran_manual_id\\s+(\\d+)/i);
+  const idsPenerimaan = ambilId(/penerimaan_id\\s+(\\d+)/i);
 
   try {
-    const iuran = await supabaseRequest("iuran_warga", {
-      query:
-        "select=id,warga_id,bulan,total_amount,status,diverifikasi_at,diverifikasi_oleh" +
-        `&id=in.(${ids.join(",")})`
-    });
-    const daftar = Array.isArray(iuran) ? iuran : [];
-    const warga = await ambilNamaWarga(daftar.map(i => i.warga_id));
-
-    daftar.forEach(i => {
-      peta.set(String(i.id), {
-        ...i,
-        nama_warga: warga.get(String(i.warga_id))?.nama_lengkap || "",
-        periode_label: labelBulanIuran(i.bulan)
-      });
-    });
-  } catch (error) {
-    console.error("INFO IURAN KAS ERROR:", error?.message || error);
+    const permintaan = await Promise.all([
+      idsIuran.length ? supabaseRequest("iuran_warga", {query:"select=id,warga_id,bulan,total_amount,status& id=in.("+idsIuran.join(",")+")".replace("& ","&")}) : Promise.resolve([]),
+      idsManual.length ? supabaseRequest("iuran_warga_manual", {query:"select=id,nama_warga,gang,alamat,bulan,total_amount,status,linked_warga_id& id=in.("+idsManual.join(",")+")".replace("& ","&")}) : Promise.resolve([]),
+      idsPenerimaan.length ? supabaseRequest("penerimaan_tunai_ketua_gang", {query:"select=id,nama_warga,gang,alamat,bulan,total_amount,status,jumlah_kk,jenis_penerimaan& id=in.("+idsPenerimaan.join(",")+")".replace("& ","&")}) : Promise.resolve([])
+    ]);
+    const daftarIuran=Array.isArray(permintaan[0])?permintaan[0]:[];
+    const daftarManual=Array.isArray(permintaan[1])?permintaan[1]:[];
+    const daftarPenerimaan=Array.isArray(permintaan[2])?permintaan[2]:[];
+    const warga=await ambilNamaWarga(daftarIuran.map(i=>i.warga_id));
+    daftarIuran.forEach(i=>peta.set(String(i.id),{...i,nama_warga:warga.get(String(i.warga_id))?.nama_lengkap||"",periode_label:labelBulanIuran(i.bulan)}));
+    daftarManual.forEach(i=>peta.set("manual:"+String(i.id),{...i,periode_label:labelBulanIuran(i.bulan)}));
+    daftarPenerimaan.forEach(i=>peta.set("penerimaan:"+String(i.id),{...i,periode_label:labelBulanIuran(i.bulan)}));
+  } catch(error) {
+    console.error("INFO IURAN KAS EXPORT ERROR:",error?.message||error);
   }
-
   return peta;
 }
 
@@ -3913,8 +3907,22 @@ app.get("/api/cash/export", requireCashExportAccess, async (req, res) => {
         row.tanggal || "",
         row.jenis || "",
         kategori,
-        infoIuranExport.get(iuranIdDariKeterangan(row.keterangan))?.nama_warga || "",
-        keteranganKasRapi(row, infoIuranExport.get(iuranIdDariKeterangan(row.keterangan))),
+        (() => {
+          const ket=String(row.keterangan||"");
+          const info=infoIuranExport.get(iuranIdDariKeterangan(ket))
+            || infoIuranExport.get("manual:"+((ket.match(/iuran_manual_id\\s+(\\d+)/i)||[])[1]||""))
+            || infoIuranExport.get("penerimaan:"+((ket.match(/penerimaan_id\\s+(\\d+)/i)||[])[1]||""));
+          return info?.nama_warga || (info?.jenis_penerimaan==="kolektif" ? "Setoran kolektif — "+(info.gang||"Gang tidak tercatat")+" ("+(Number(info.jumlah_kk)||0)+" KK)" : "");
+        })(),
+        (() => {
+          const ket=String(row.keterangan||"");
+          const info=infoIuranExport.get(iuranIdDariKeterangan(ket))
+            || infoIuranExport.get("manual:"+((ket.match(/iuran_manual_id\\s+(\\d+)/i)||[])[1]||""))
+            || infoIuranExport.get("penerimaan:"+((ket.match(/penerimaan_id\\s+(\\d+)/i)||[])[1]||""));
+          if(info?.jenis_penerimaan==="kolektif") return `Setoran kolektif ${info.gang||"Gang"} — ${Number(info.jumlah_kk)||0} KK — ${info.periode_label||""}`;
+          if(info?.nama_warga) return `Iuran ${row.kategori||"Warga"} ${info.periode_label||""} - dari ${info.nama_warga}`;
+          return keteranganKasRapi(row,infoIuranExport.get(iuranIdDariKeterangan(ket)));
+        })(),
         jumlah,
         row.bukti_path && jenis.includes("keluar")
           ? `https://rt-kita-tbk.vercel.app/api/cash/proof-link/${encodeURIComponent(row.id)}?expires=${proofLinkExpiresAt}&token=${buatTokenTautanBuktiKas(row.id, proofLinkExpiresAt)}`
