@@ -3603,7 +3603,8 @@ async function cash(){
         <option value="Kegiatan RT">Kegiatan RT</option>
         <option value="Sarana/Prasarana">Sarana/Prasarana</option>
         <option value="Pemasukan Lainnya">Pemasukan Lainnya</option>
-<option value="Pengeluaran">Pengeluaran</option>
+        <option value="Dana Lain-lain">📦 Dana Lain-lain</option>
+        <option value="Pengeluaran">Pengeluaran</option>
       </select>
 
       <button
@@ -3740,6 +3741,7 @@ document.getElementById("cashSummary").innerHTML = `
       "Kegiatan RT": {masuk: 0, keluar: 0},
       "Sarana/Prasarana": {masuk: 0, keluar: 0},
       "Pemasukan Lainnya": {masuk: 0, keluar: 0},
+      "Dana Lain-lain": {masuk: 0, keluar: 0},
       "Pengeluaran": {masuk: 0, keluar: 0}
     };
 
@@ -3784,6 +3786,11 @@ document.getElementById("cashCategorySummary").innerHTML = `
       <div style="font-size:clamp(15px,3.8vw,19px);font-weight:850;color:#9a3412;margin-top:5px;overflow-wrap:anywhere">${rupiah(kategoriJumlah["Sampah"])}</div>
       <div style="font-size:10px;color:#9a5b35;margin-top:4px">Saldo kategori sampah</div>
     </div>
+  </div>
+  <div style="margin-top:8px;padding:12px;background:#f5f3ff;border:1px solid #ddd6fe;border-radius:13px;min-width:0">
+    <div style="font-size:11px;font-weight:700;color:#5b21b6">📦 Dana Lain-lain</div>
+    <div style="font-size:clamp(15px,3.8vw,19px);font-weight:850;color:#5b21b6;margin-top:5px;overflow-wrap:anywhere">${rupiah(kategoriJumlah["Dana Lain-lain"])}</div>
+    <div style="font-size:10px;color:#6d5a91;margin-top:4px">Dana RT lama, tiang WiFi, bantuan atau pemasukan dari luar</div>
   </div>
   <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:12px;padding:10px 12px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px">
     <span style="font-size:12px;font-weight:700;color:#334155">📜 Riwayat transaksi</span>
@@ -3870,7 +3877,8 @@ function renderCashMonthly() {
   const dana = {
     "Keamanan": { masuk: 0, keluar: 0 },
     "Sampah": { masuk: 0, keluar: 0 },
-    "Kas RT": { masuk: 0, keluar: 0 }
+    "Kas RT": { masuk: 0, keluar: 0 },
+    "Dana Lain-lain": { masuk: 0, keluar: 0 }
   };
 
   transaksiBulan.forEach(x => {
@@ -3904,7 +3912,7 @@ function renderCashMonthly() {
       </div>
     </div>
 
-    <h4 style="margin:16px 0 8px">Rincian Tiga Dana</h4>
+    <h4 style="margin:16px 0 8px">Rincian Dana</h4>
     ${Object.keys(dana).map(nama => {
       const saldoDana = dana[nama].masuk - dana[nama].keluar;
       return `
@@ -4234,6 +4242,7 @@ function addCash(){
         <option value="Kegiatan RT">🎉 Kegiatan RT</option>
         <option value="Sarana/Prasarana">🏠 Sarana/Prasarana</option>
         <option value="Pemasukan Lainnya">📥 Pemasukan Lainnya</option>
+        <option value="Dana Lain-lain">📦 Dana Lain-lain (RT lama / tiang WiFi / pihak luar)</option>
       </select>
 
       <label style="display:block;margin-top:14px">Tanggal transaksi</label>
