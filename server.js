@@ -950,9 +950,9 @@ async function ambilNamaWarga(ids) {
 async function infoIuranUntukKas(rows) {
   const peta = new Map();
   const ambilId = pola => [...new Set(rows.map(r => (String(r.keterangan || "").match(pola) || [])[1]).filter(Boolean))];
-  const idsIuran = ambilId(/iuran_id\\s+(\\d+)/i);
-  const idsManual = ambilId(/iuran_manual_id\\s+(\\d+)/i);
-  const idsPenerimaan = ambilId(/penerimaan_id\\s+(\\d+)/i);
+  const idsIuran = ambilId(/iuran_id\s+(\d+)/i);
+  const idsManual = ambilId(/iuran_manual_id\s+(\d+)/i);
+  const idsPenerimaan = ambilId(/penerimaan_id\s+(\d+)/i);
 
   try {
     const permintaan = await Promise.all([
@@ -1940,7 +1940,7 @@ app.patch("/api/residents/:id", requireAdmin, async (req, res) => {
       if (!nik) {
         body.nik = null;
       } else {
-        if (!/^\\d{16}$/.test(nik)) {
+        if (!/^\d{16}$/.test(nik)) {
           return res.status(400).json({ ok:false, message:"NIK harus tepat 16 digit jika diisi." });
         }
         const existing = await supabaseRequest("warga", {
@@ -1968,7 +1968,7 @@ app.patch("/api/residents/:id", requireAdmin, async (req, res) => {
     // Nomor HP bersifat opsional pada data warga. Simpan nilai kosong sebagai
     // NULL agar indeks unik tidak menolak beberapa warga tanpa nomor HP.
     if (body.no_hp !== undefined) {
-      const noHp = String(body.no_hp ?? "").trim().replace(/[\\s-]/g, "");
+      const noHp = String(body.no_hp ?? "").trim().replace(/[\s-]/g, "");
       body.no_hp = noHp || null;
     }
 
@@ -3910,15 +3910,15 @@ app.get("/api/cash/export", requireCashExportAccess, async (req, res) => {
         (() => {
           const ket=String(row.keterangan||"");
           const info=infoIuranExport.get(iuranIdDariKeterangan(ket))
-            || infoIuranExport.get("manual:"+((ket.match(/iuran_manual_id\\s+(\\d+)/i)||[])[1]||""))
-            || infoIuranExport.get("penerimaan:"+((ket.match(/penerimaan_id\\s+(\\d+)/i)||[])[1]||""));
+            || infoIuranExport.get("manual:"+((ket.match(/iuran_manual_id\s+(\d+)/i)||[])[1]||""))
+            || infoIuranExport.get("penerimaan:"+((ket.match(/penerimaan_id\s+(\d+)/i)||[])[1]||""));
           return info?.nama_warga || (info?.jenis_penerimaan==="kolektif" ? "Setoran kolektif — "+(info.gang||"Gang tidak tercatat")+" ("+(Number(info.jumlah_kk)||0)+" KK)" : "");
         })(),
         (() => {
           const ket=String(row.keterangan||"");
           const info=infoIuranExport.get(iuranIdDariKeterangan(ket))
-            || infoIuranExport.get("manual:"+((ket.match(/iuran_manual_id\\s+(\\d+)/i)||[])[1]||""))
-            || infoIuranExport.get("penerimaan:"+((ket.match(/penerimaan_id\\s+(\\d+)/i)||[])[1]||""));
+            || infoIuranExport.get("manual:"+((ket.match(/iuran_manual_id\s+(\d+)/i)||[])[1]||""))
+            || infoIuranExport.get("penerimaan:"+((ket.match(/penerimaan_id\s+(\d+)/i)||[])[1]||""));
           if(info?.jenis_penerimaan==="kolektif") return `Setoran kolektif ${info.gang||"Gang"} — ${Number(info.jumlah_kk)||0} KK — ${info.periode_label||""}`;
           if(info?.nama_warga) return `Iuran ${row.kategori||"Warga"} ${info.periode_label||""} - dari ${info.nama_warga}`;
           return keteranganKasRapi(row,infoIuranExport.get(iuranIdDariKeterangan(ket)));
