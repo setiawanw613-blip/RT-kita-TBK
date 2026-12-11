@@ -3882,7 +3882,8 @@ app.get("/api/cash/export", requireCashExportAccess, async (req, res) => {
     const saldoKategori = {
       "Keamanan": 0,
       "Sampah": 0,
-      "Kas RT": 0
+      "Kas RT": 0,
+      "Dana Lain-lain": 0
     };
 
     // Satu masa berlaku 7 hari untuk seluruh tautan pada file export ini.
@@ -3934,7 +3935,8 @@ app.get("/api/cash/export", requireCashExportAccess, async (req, res) => {
       ["RINCIAN SALDO DANA"],
       ["Dana Keamanan", "", "", "", "", "", saldoKategori["Keamanan"]],
       ["Dana Sampah", "", "", "", "", "", saldoKategori["Sampah"]],
-      ["Dana Kas RT", "", "", "", "", "", saldoKategori["Kas RT"]]
+      ["Dana Kas RT", "", "", "", "", "", saldoKategori["Kas RT"]],
+      ["Dana Lain-lain", "", "", "", "", "", saldoKategori["Dana Lain-lain"]]
     ];
 
   // Tautan bukti pada Excel memakai token bertanda tangan yang kedaluwarsa
