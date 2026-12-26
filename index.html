@@ -5852,12 +5852,18 @@ async function kasWarga(){
       ["Kas Iuran · Desember 2026", danaKas],
       ["Provider tiang", sisaProvider],
       ["KSB lama", sisaKSB]
-    ].map(([nama,nilai]) => `
-      <div style="min-width:0;padding:7px 6px;background:#eef4fb;border:1px solid #dbe4ef;border-radius:7px">
-        <div style="font-size:10px;color:#64748b;line-height:1.25">${nama}</div>
-        <b style="display:block;font-size:12px;color:#1e3a8a;margin-top:4px;overflow-wrap:anywhere">${rupiah(nilai)}</b>
-      </div>
-    `).join("");
+    ].map(([nama,nilai],i) => {
+      const palet = [
+        {bg:"#e8f5ec",border:"#b8dfc5",label:"#24633d",value:"#14532d"},
+        {bg:"#e8f1ff",border:"#bfd4f7",label:"#28528d",value:"#173f78"},
+        {bg:"#fff3df",border:"#f3d5a4",label:"#8a5a16",value:"#70420b"}
+      ][i] || {bg:"#f1f5f9",border:"#cbd5e1",label:"#475569",value:"#0f172a"};
+      return `
+      <div style="min-width:0;padding:11px 10px;background:${palet.bg};border:1px solid ${palet.border};border-radius:11px;box-shadow:0 2px 5px rgba(15,23,42,.05)">
+        <div style="font-size:11px;font-weight:800;color:${palet.label};line-height:1.3">${nama}</div>
+        <b style="display:block;font-size:15px;font-weight:950;color:${palet.value};margin-top:7px;overflow-wrap:anywhere;line-height:1.2">${rupiah(nilai)}</b>
+      </div>`;
+    }).join("");
 
     document.getElementById("kasRingkasan").innerHTML = `
       <div class="row" style="padding:8px 0;font-size:13px"><b>💵 Total Pemasukan</b><span style="color:#16834a;font-weight:700">${rupiah(masuk)}</span></div>
