@@ -5674,13 +5674,14 @@ async function kasWarga(){
     <div class="card" style="padding:12px;margin-bottom:10px">
       <div class="muted" style="font-size:11px">Taman Bali Kahuripan</div>
       <h2 style="font-size:17px;margin:4px 0">💰 Transparansi Kas RT</h2>
-      <div style="margin-top:8px;padding:8px 10px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px">
-        <div style="font-size:12px;font-weight:800;color:#334155;margin-bottom:4px">📊 KAS RT DESEMBER</div>
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid #e2e8f0">
+      <div style="margin-top:8px;padding:10px 12px;background:#f8fafc;border:1px solid #dbe4ef;border-radius:10px">
+        <div style="font-size:12px;font-weight:900;color:#334155;margin-bottom:5px">📊 KAS RT DESEMBER</div>
+        <div style="font-size:11px;color:#64748b;margin-bottom:5px">Total saldo seluruh dana</div>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:4px 0 8px;border-bottom:1px solid #dbe4ef">
           <b style="font-size:12px;color:#1d4ed8">Total saldo</b>
-          <b id="kasSaldoBesar" style="white-space:nowrap;font-size:16px;color:#1d4ed8">Memuat...</b>
+          <b id="kasSaldoBesar" style="white-space:nowrap;font-size:19px;color:#1d4ed8">Memuat...</b>
         </div>
-        <div id="kasSaldoRincian" style="font-size:11px;line-height:1.45;color:#64748b;padding-top:5px">Memuat rincian saldo...</div>
+        <div id="kasSaldoRincian" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding-top:8px">Memuat rincian saldo...</div>
       </div>
     </div>
 
@@ -5760,16 +5761,22 @@ async function kasWarga(){
     const totalKeseluruhan = danaKas + sisaKSB + sisaProvider;
 
     document.getElementById("kasSaldoBesar").textContent = rupiah(totalKeseluruhan);
-    document.getElementById("kasSaldoRincian").textContent =
-      "Rincian: Kas iuran " + rupiah(danaKas) +
-      " · Provider tiang " + rupiah(sisaProvider) +
-      " · KSB lama " + rupiah(sisaKSB) + ".";
+    document.getElementById("kasSaldoRincian").innerHTML = [
+      ["Kas iuran", danaKas],
+      ["Provider tiang", sisaProvider],
+      ["KSB lama", sisaKSB]
+    ].map(([nama,nilai]) => `
+      <div style="min-width:0;padding:7px 6px;background:#eef4fb;border:1px solid #dbe4ef;border-radius:7px">
+        <div style="font-size:10px;color:#64748b;line-height:1.25">${nama}</div>
+        <b style="display:block;font-size:12px;color:#1e3a8a;margin-top:4px;overflow-wrap:anywhere">${rupiah(nilai)}</b>
+      </div>
+    `).join("");
 
     document.getElementById("kasRingkasan").innerHTML = `
       <div class="row" style="padding:8px 0;font-size:13px"><b>💵 Total Pemasukan</b><span style="color:#16834a;font-weight:700">${rupiah(masuk)}</span></div>
       <div class="row" style="padding:8px 0;font-size:13px"><b>💸 Total Pengeluaran</b><span style="color:#c62828;font-weight:700">${rupiah(keluar)}</span></div>
       <div style="background:#f1f5f9;border:1px solid #cbd5e1;color:#475569;padding:10px 12px;border-radius:10px;margin-top:8px;font-size:11px;line-height:1.5">
-        Kotak KAS RT DESEMBER di atas menggabungkan saldo kas iuran, sisa dana provider tiang, dan sisa dana KSB lama.
+        Total Kas RT Desember merupakan gabungan saldo kas iuran, sisa dana provider tiang, dan sisa dana KSB lama. Rincian tiap sumber dana ditampilkan terpisah di kotak atas.
       </div>
     `;
 
