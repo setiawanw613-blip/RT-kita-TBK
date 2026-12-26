@@ -3572,24 +3572,24 @@ async function cashWarga(){
     const total=kasIuran+sisaKSB+sisaProvider;
     const summary=document.getElementById("cashWargaTotal");
     if(summary) summary.innerHTML=`
-      <div style="background:linear-gradient(135deg,#123b2a 0%,#176b45 58%,#1d8060 100%);color:#fff;padding:26px 22px;border-radius:20px;border:2px solid #2b7658;box-shadow:0 10px 26px rgba(18,59,42,.24);overflow:hidden;min-height:250px">
-        <div style="font-size:19px;font-weight:950;letter-spacing:.045em;text-transform:uppercase;color:#e6f4e9">🏘️ KAS RT KESELURUHAN</div>
-        <div style="font-size:15px;color:#d1e7d7;margin-top:13px">Total saldo seluruh dana</div>
-        <div style="font-size:clamp(36px,10vw,48px);font-weight:950;line-height:1.12;letter-spacing:-.035em;margin-top:7px;overflow-wrap:anywhere">${rupiah(total)}</div>
-        <div style="height:1px;background:rgba(255,255,255,.25);margin:14px 0 12px"></div>
-        <div style="font-size:14px;font-weight:900;color:#e6f4e9;margin-bottom:10px">RINCIAN SALDO KESELURUHAN</div>
-        <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">
-          <div style="background:rgba(255,255,255,.13);border:1px solid rgba(255,255,255,.18);padding:10px;border-radius:11px;min-width:0">
-            <div style="font-size:13px;color:#d1e7d7">Kas Iuran · Desember 2026</div><div style="font-size:18px;font-weight:950;margin-top:6px;overflow-wrap:anywhere">${rupiah(kasIuran)}</div>
+      <div style="background:linear-gradient(135deg,#123b70 0%,#1558a6 55%,#2478c8 100%);color:#fff;padding:20px 16px;border-radius:19px;border:1px solid #2d6db1;box-shadow:0 9px 22px rgba(18,76,145,.22);overflow:hidden">
+        <div style="display:flex;align-items:center;gap:9px;font-size:17px;font-weight:950;letter-spacing:.025em;color:#fff"><span style="font-size:25px">🏘️</span><span>KAS RT KESELURUHAN</span></div>
+        <div style="font-size:13px;font-weight:700;color:#dbeafe;margin-top:12px">TOTAL SALDO SELURUH DANA</div>
+        <div style="font-size:clamp(32px,9vw,43px);font-weight:950;line-height:1.12;letter-spacing:-.035em;margin-top:5px;overflow-wrap:anywhere">${rupiah(total)}</div>
+        <div style="height:1px;background:rgba(255,255,255,.28);margin:14px 0 12px"></div>
+        <div style="font-size:12px;font-weight:900;letter-spacing:.04em;color:#eff6ff;margin-bottom:9px">📊 RINCIAN SALDO KESELURUHAN</div>
+        <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px">
+          <div style="background:#e8f5ec;border:1px solid #b8dfc5;padding:12px 10px;border-radius:13px;min-width:0">
+            <div style="font-size:12px;font-weight:800;color:#24633d">💰 Kas Iuran · Desember 2026</div><div style="font-size:17px;font-weight:950;color:#14532d;margin-top:7px;overflow-wrap:anywhere">${rupiah(kasIuran)}</div>
           </div>
-          <div style="background:rgba(255,255,255,.13);border:1px solid rgba(255,255,255,.18);padding:10px;border-radius:11px;min-width:0">
-            <div style="font-size:13px;color:#d1e7d7">Provider tiang</div><div style="font-size:18px;font-weight:950;margin-top:6px;overflow-wrap:anywhere">${rupiah(sisaProvider)}</div>
+          <div style="background:#e8f1ff;border:1px solid #bfd4f7;padding:12px 10px;border-radius:13px;min-width:0">
+            <div style="font-size:12px;font-weight:800;color:#28528d">🛜 Provider tiang</div><div style="font-size:17px;font-weight:950;color:#173f78;margin-top:7px;overflow-wrap:anywhere">${rupiah(sisaProvider)}</div>
           </div>
-          <div style="background:rgba(255,255,255,.13);border:1px solid rgba(255,255,255,.18);padding:10px;border-radius:11px;min-width:0;grid-column:1/-1">
-            <div style="font-size:13px;color:#d1e7d7">KSB lama</div><div style="font-size:18px;font-weight:950;margin-top:6px;overflow-wrap:anywhere">${rupiah(sisaKSB)}</div>
+          <div style="background:#fff3df;border:1px solid #f3d5a4;padding:12px 10px;border-radius:13px;min-width:0;grid-column:1/-1">
+            <div style="font-size:12px;font-weight:800;color:#8a5a16">📦 KSB lama</div><div style="font-size:17px;font-weight:950;color:#70420b;margin-top:7px;overflow-wrap:anywhere">${rupiah(sisaKSB)}</div>
           </div>
         </div>
-        <div style="font-size:10px;color:#d1e7d7;margin-top:11px">Informasi hanya-baca · Warga dapat melihat, tanpa mengubah transaksi.</div>
+        <div style="font-size:10px;color:#dbeafe;margin-top:11px">🔒 Informasi hanya-baca · Warga dapat melihat, tanpa mengubah transaksi.</div>
       </div>`;
     const list=document.getElementById("cashWargaList");
     if(list) list.innerHTML=data.length?data.map(x=>{
