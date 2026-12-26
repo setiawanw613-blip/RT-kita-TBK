@@ -3787,14 +3787,8 @@ document.getElementById("cashCategorySummary").innerHTML = `
     <div style="font-size:11px;font-weight:700;color:#5b21b6">📦 Dana Lain-lain</div>
     <div style="font-size:clamp(15px,3.8vw,19px);font-weight:850;color:#5b21b6;margin-top:5px;overflow-wrap:anywhere">${rupiah(kategoriJumlah["Dana Lain-lain"])}</div>
     <div style="font-size:10px;color:#6d5a91;margin-top:4px">Dana Kas KSB Lama, tiang WiFi, bantuan atau pemasukan dari luar</div>
-    <div style="margin-top:12px;padding:11px;background:#fff;border:1px solid #ddd6fe;border-radius:10px">
-      <div style="font-size:12px;font-weight:800;color:#5b21b6;margin-bottom:8px">📋 Rincian Dana Serah Terima KSB Lama</div>
-      <div style="display:flex;justify-content:space-between;gap:8px;font-size:12px;padding:7px 0;border-bottom:1px solid #eee"><span>Saldo awal KSB lama</span><b>Rp1.644.000</b></div>
-      <div style="display:flex;justify-content:space-between;gap:8px;font-size:12px;padding:7px 0;border-bottom:1px solid #eee"><span>Stempel</span><b style="color:#b91c1c">− Rp90.000</b></div>
-      <div style="display:flex;justify-content:space-between;gap:8px;font-size:12px;padding:7px 0;border-bottom:1px solid #eee"><span>Konsumsi dari desa untuk survei</span><b style="color:#b91c1c">− Rp75.000</b></div>
-      <div style="display:flex;justify-content:space-between;gap:8px;font-size:12px;padding:7px 0;border-bottom:1px solid #eee"><span>Konsumsi serah terima (kumpul warga)</span><b style="color:#b91c1c">− Rp356.000</b></div>
-      <div style="display:flex;justify-content:space-between;gap:8px;font-size:13px;padding:9px 0 2px;font-weight:900;color:#166534"><span>Sisa saldo KSB lama</span><span>Rp1.123.000</span></div>
-      <div style="font-size:10px;color:#64748b;margin-top:7px">Rincian saldo awal dan pengeluaran. Tidak menambah atau mengurangi transaksi arus kas utama.</div>
+    <div style="margin-top:10px;padding:10px;background:#fff;border:1px solid #ddd6fe;border-radius:10px;font-size:11px;color:#64748b">
+      Dana Lain-lain saat ini kosong. Pemasukan baru akan muncul setelah dicatat.
     </div>
   </div>
   <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:12px;padding:10px 12px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px">
@@ -3955,6 +3949,10 @@ function renderCashAdmin(rows){
     const jenis = String(x.type || "").toLowerCase();
     const keluar = jenis === "keluar";
     const kategori = getCashCategory(x);
+    const keteranganAsli = String(x.description || x.keterangan || "");
+    const kategoriTampilan = /rekap iuran warga desember 2026/i.test(keteranganAsli)
+      ? "Iuran Warga · Pemasukan Rekap Desember 2026"
+      : kategori;
     const tanggal = x.date || x.tanggal || "-";
     const keterangan = x.keterangan_rapi || x.description || x.keterangan || "-";
     const jumlah = Number(x.amount ?? x.jumlah) || 0;
@@ -3977,7 +3975,7 @@ function renderCashAdmin(rows){
             ${keluar ? "Pengeluaran" : "Pemasukan"}
           </span>
         </td>
-        <td>${escapeHTML(kategori)}</td>
+        <td>${escapeHTML(kategoriTampilan)}</td>
         <td>${escapeHTML(keterangan)}</td>
         <td style="text-align:right;white-space:nowrap">
           ${rupiah(jumlah)}
