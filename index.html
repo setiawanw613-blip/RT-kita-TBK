@@ -3569,20 +3569,6 @@ async function cash(){
       <div id="cashSummary">Memuat...</div>
     </div>
     
-<div class="card">
-  <h3>📅 Rekap Kas Bulanan</h3>
-
-  <label for="cashMonthFilter">Pilih bulan</label>
-  <input
-    type="month"
-    id="cashMonthFilter"
-    value="${new Date().toLocaleDateString('en-CA').slice(0,7)}"
-    onchange="renderCashMonthly()"
-  >
-
-  <div id="cashMonthlySummary">Memuat rekap bulanan...</div>
-</div>
-
     <div class="card">
       <h3>🔎 Filter Transaksi</h3>
 
