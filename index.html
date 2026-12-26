@@ -3694,7 +3694,7 @@ async function cash(){
     let keluar = 0;
 
     window._cashAdminRows.forEach(x=>{
-      const jumlah = Number(x.amount) || 0;
+      const jumlah = Number(x.amount ?? x.jumlah) || 0;
 
       if(x.type === "keluar"){
         keluar += jumlah;
@@ -3750,7 +3750,7 @@ document.getElementById("cashSummary").innerHTML = `
 
     window._cashAdminRows.forEach(x => {
       const kategori = getCashCategory(x);
-      const jumlah = Number(x.amount) || 0;
+      const jumlah = Number(x.amount ?? x.jumlah) || 0;
 
       if (kategoriJumlah[kategori]) {
         if (x.type === "keluar") {
@@ -3787,8 +3787,14 @@ document.getElementById("cashCategorySummary").innerHTML = `
     <div style="font-size:11px;font-weight:700;color:#5b21b6">📦 Dana Lain-lain</div>
     <div style="font-size:clamp(15px,3.8vw,19px);font-weight:850;color:#5b21b6;margin-top:5px;overflow-wrap:anywhere">${rupiah(kategoriJumlah["Dana Lain-lain"])}</div>
     <div style="font-size:10px;color:#6d5a91;margin-top:4px">Dana Kas KSB Lama, tiang WiFi, bantuan atau pemasukan dari luar</div>
-    <div style="margin-top:10px;padding:10px;background:#fff;border:1px solid #ddd6fe;border-radius:10px;font-size:11px;color:#64748b">
-      Dana Lain-lain saat ini kosong. Pemasukan baru akan muncul setelah dicatat.
+    <div style="margin-top:10px;padding:10px;background:#fff;border:1px solid #ddd6fe;border-radius:10px">
+      <div style="font-size:11px;font-weight:800;color:#5b21b6;margin-bottom:7px">📜 Riwayat Dana Lain-lain</div>
+      ${window._cashAdminRows.filter(x => getCashCategory(x) === "Dana Lain-lain").sort((a,b) => String(b.date || b.tanggal || "").localeCompare(String(a.date || a.tanggal || "")) || Number(b.id || 0)-Number(a.id || 0)).map(x => {
+        const keluar = String(x.type || x.jenis || "").toLowerCase() === "keluar";
+        const jumlah = Number(x.amount ?? x.jumlah) || 0;
+        const keterangan = x.description || x.keterangan || "Transaksi Dana Lain-lain";
+        return `<div style="display:flex;justify-content:space-between;gap:8px;padding:7px 0;border-bottom:1px solid #ede9fe;font-size:11px"><div style="min-width:0"><b style="color:#334155">${esc(keterangan)}</b><div style="color:#64748b">${esc(x.date || x.tanggal || "-")} · ${keluar ? "Pengeluaran" : "Pemasukan"}</div></div><b style="white-space:nowrap;color:${keluar ? "#dc2626" : "#16a34a"}">${keluar ? "− " : "+ "}${rupiah(jumlah)}</b></div>`;
+      }).join("") || '<div style="font-size:11px;color:#64748b">Belum ada transaksi Dana Lain-lain.</div>'}
     </div>
   </div>
   <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:12px;padding:10px 12px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px">
@@ -3823,7 +3829,7 @@ document.getElementById("cashCategorySummary").innerHTML = `
 
 
 function getCashCategory(x){
-  const kategori = String(x.kategori || "").trim();
+  const kategori = String(x.kategori || x.category || "").trim();
   const keterangan =
     String(x.description || x.keterangan || "").toLowerCase();
 
@@ -3863,7 +3869,7 @@ function getCashCategory(x){
     return "Sarana/Prasarana";
   }
 
-  return x.type === "masuk"
+  return (x.type || x.jenis) === "masuk"
     ? "Pemasukan Lainnya"
     : "Pengeluaran";
 }
@@ -5652,7 +5658,7 @@ async function kasWarga(){
     const kategori = {};
 
     rows.forEach(x=>{
-      const jumlah = Number(x.amount) || 0;
+      const jumlah = Number(x.amount ?? x.jumlah) || 0;
       const kat = getCashCategory(x);
       x.kategori = kat;
 
