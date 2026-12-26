@@ -3422,6 +3422,23 @@ app.get("/api/kas/riwayat-manual", requireLogin, async (req, res) => {
   }
 });
 
+/* RINCIAN SETORAN KOLEKTIF - hanya baca, tidak membuat transaksi kas baru. */
+app.get("/api/kas/riwayat-kolektif", requireLogin, async (req, res) => {
+  try {
+    const role = String(req.session?.role || "").toLowerCase();
+    if (!["admin", "warga", "bendahara", "sekretaris", "ketua_gang"].includes(role)) {
+      return res.status(403).json({ ok:false, message:"Akses ditolak." });
+    }
+    const rows = await supabaseRequest("penerimaan_tunai_ketua_gang", {
+      query:"select=id,nama_warga,gang,bulan,total_amount,status,petugas_nama,dicatat_oleh_nama,jumlah_kk,jenis_penerimaan,diterima_at,disetorkan_at,created_at&jenis_penerimaan=eq.kolektif&status=eq.disetorkan&order=bulan.desc,disetorkan_at.desc&limit=1000"
+    });
+    return res.json(Array.isArray(rows) ? rows : []);
+  } catch (error) {
+    console.error("KAS RIWAYAT KOLEKTIF ERROR:", error?.message || error);
+    return res.status(500).json({ ok:false, message:"Rincian setoran kolektif belum dapat dimuat." });
+  }
+});
+
 app.get("/api/cash", requireFinance, async (req, res) => {
   try {
     const data = await supabaseRequest("kas_rt", {
