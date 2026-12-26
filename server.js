@@ -3405,6 +3405,23 @@ app.get("/api/kas/rekap-pembayaran", requireFinance, async (req, res) => {
   }
 });
 
+/* RINCIAN PEMBAYARAN MANUAL - hanya baca, tidak membuat transaksi kas baru. */
+app.get("/api/kas/riwayat-manual", requireLogin, async (req, res) => {
+  try {
+    const role = String(req.session?.role || "").toLowerCase();
+    if (!["admin", "warga", "bendahara", "sekretaris", "ketua_gang"].includes(role)) {
+      return res.status(403).json({ ok:false, message:"Akses ditolak." });
+    }
+    const rows = await supabaseRequest("iuran_warga_manual", {
+      query:"select=id,nama_warga,gang,alamat,bulan,total_amount,metode_pembayaran,status,created_at&status=eq.diterima_manual&order=bulan.desc,created_at.desc&limit=1000"
+    });
+    return res.json(Array.isArray(rows) ? rows : []);
+  } catch (error) {
+    console.error("KAS RIWAYAT MANUAL ERROR:", error?.message || error);
+    return res.status(500).json({ ok:false, message:"Rincian pembayaran manual belum dapat dimuat." });
+  }
+});
+
 app.get("/api/cash", requireFinance, async (req, res) => {
   try {
     const data = await supabaseRequest("kas_rt", {
