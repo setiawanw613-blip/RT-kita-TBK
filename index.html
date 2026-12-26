@@ -3769,26 +3769,12 @@ document.getElementById("cashSummary").innerHTML = `
 
 
     
+const saldoKasGabungan = (kategoriJumlah["Kas RT"] || 0) + (kategoriJumlah["Keamanan"] || 0) + (kategoriJumlah["Sampah"] || 0);
 document.getElementById("cashCategorySummary").innerHTML = `
   <div style="background:linear-gradient(135deg,#123b2a 0%,#176b45 100%);color:#fff;padding:20px 18px;border-radius:18px;box-shadow:0 8px 22px rgba(20,83,45,.16);margin-bottom:12px;overflow:hidden">
-    <div style="font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;opacity:.9">🏘️ Saldo Kas RT 004</div>
-    <div style="font-size:clamp(29px,7vw,40px);line-height:1.15;font-weight:900;letter-spacing:-.04em;margin-top:9px;overflow-wrap:anywhere">
-      ${rupiah(kategoriJumlah["Kas RT"])}
-    </div>
-    <div style="font-size:11px;line-height:1.5;opacity:.88;margin-top:9px">Dana khusus kategori Kas RT · Tidak termasuk dana keamanan dan sampah</div>
-  </div>
-
-  <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">
-    <div style="padding:12px;background:#effaf3;border:1px solid #c8ead3;border-radius:13px;min-width:0">
-      <div style="font-size:11px;font-weight:700;color:#166534">🛡️ Dana Keamanan</div>
-      <div style="font-size:clamp(15px,3.8vw,19px);font-weight:850;color:#166534;margin-top:5px;overflow-wrap:anywhere">${rupiah(kategoriJumlah["Keamanan"])}</div>
-      <div style="font-size:10px;color:#47745a;margin-top:4px">Saldo kategori keamanan</div>
-    </div>
-    <div style="padding:12px;background:#fff7ed;border:1px solid #fed7aa;border-radius:13px;min-width:0">
-      <div style="font-size:11px;font-weight:700;color:#9a3412">🗑️ Dana Sampah</div>
-      <div style="font-size:clamp(15px,3.8vw,19px);font-weight:850;color:#9a3412;margin-top:5px;overflow-wrap:anywhere">${rupiah(kategoriJumlah["Sampah"])}</div>
-      <div style="font-size:10px;color:#9a5b35;margin-top:4px">Saldo kategori sampah</div>
-    </div>
+    <div style="font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;opacity:.9">🏘️ Saldo Kas RT 004 · Gabungan</div>
+    <div style="font-size:clamp(29px,7vw,40px);line-height:1.15;font-weight:900;letter-spacing:-.04em;margin-top:9px;overflow-wrap:anywhere">${rupiah(saldoKasGabungan)}</div>
+    <div style="font-size:11px;line-height:1.5;opacity:.88;margin-top:9px">Seluruh iuran warga digabung. Pengeluaran dicatat terpisah sesuai keperluan.</div>
   </div>
   <div style="margin-top:8px;padding:12px;background:#f5f3ff;border:1px solid #ddd6fe;border-radius:13px;min-width:0">
     <div style="font-size:11px;font-weight:700;color:#5b21b6">📦 Dana Lain-lain</div>
@@ -3806,35 +3792,14 @@ document.getElementById("cashCategorySummary").innerHTML = `
 
     filterCashAdmin();
 
-    // Rekap alokasi iuran 107 warga Desember 2026.
-    // Hanya perhitungan tampilan; bukan transaksi baru. Riwayat lama tetap utuh.
-    const jumlahWargaIuran = 107;
-    const totalIuranWarga = jumlahWargaIuran * 35000;
-    const danaKeamananIuran = jumlahWargaIuran * 15000;
-    const danaSampahIuran = jumlahWargaIuran * 12000;
-    const alokasiKasRTIuran = jumlahWargaIuran * 8000;
-    const zero = rupiah(0);
+    // Saldo iuran dihitung dari transaksi aktual; seluruh kategori iuran menjadi satu kas gabungan.
     const cashSummaryBox = document.getElementById("cashSummary");
     if (cashSummaryBox) cashSummaryBox.innerHTML = `
-      <div style="background:#eff6ff;border:1px solid #bfdbfe;color:#1e40af;padding:10px;border-radius:10px;margin-bottom:8px;font-size:12px">Perhitungan iuran 107 warga × Rp35.000. Ini rekap alokasi, bukan transaksi baru. Riwayat pemasukan dan pengeluaran lama tetap dipertahankan.</div>
+      <div style="background:#eff6ff;border:1px solid #bfdbfe;color:#1e40af;padding:10px;border-radius:10px;margin-bottom:8px;font-size:12px">Pemasukan iuran warga digabung ke Kas RT. Pengeluaran dicatat terpisah sesuai kebutuhan.</div>
       <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">
-        <div><small>Total Iuran Terhitung</small><div style="font-weight:900;color:#166534">${rupiah(totalIuranWarga)}</div></div>
-        <div><small>Total Pengeluaran</small><div style="font-weight:800">${zero}</div></div>
-      </div><div style="padding-top:8px">Saldo awal <b>${zero}</b></div>`;
-    const categoryBox = document.getElementById("cashCategorySummary");
-    if (categoryBox) categoryBox.innerHTML = `
-      <div style="background:linear-gradient(135deg,#123b2a 0%,#176b45 100%);color:#fff;padding:18px;border-radius:15px;margin-bottom:10px">
-        <div style="font-size:12px;font-weight:800">🏘️ Saldo Kas RT 004</div>
-        <div style="font-size:30px;font-weight:900;margin-top:6px">${rupiah(alokasiKasRTIuran)}</div>
-        <div style="font-size:11px;opacity:.9;margin-top:5px">Alokasi Kas RT: 107 × Rp8.000</div>
-      </div>
-      <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">
-        <div style="padding:12px;background:#effaf3;border:1px solid #c8ead3;border-radius:12px"><b>🛡️ Dana Keamanan</b><div style="font-size:18px;font-weight:850;color:#166534;margin-top:5px">${rupiah(danaKeamananIuran)}</div><div style="font-size:10px;color:#47745a">107 × Rp15.000</div></div>
-        <div style="padding:12px;background:#fff7ed;border:1px solid #fed7aa;border-radius:12px"><b>🗑️ Dana Sampah</b><div style="font-size:18px;font-weight:850;color:#9a3412;margin-top:5px">${rupiah(danaSampahIuran)}</div><div style="font-size:10px;color:#9a5b35">107 × Rp12.000</div></div>
-      </div>
-      <div style="margin-top:8px;padding:12px;background:#f5f3ff;border:1px solid #ddd6fe;border-radius:12px"><b>📦 Dana Lain-lain</b><div style="font-size:18px;font-weight:850;color:#5b21b6;margin-top:5px">${zero}</div></div>
-      <div style="margin-top:10px;padding:10px;background:#f8fafc;border-radius:10px;font-size:12px"><b>Total iuran: ${rupiah(totalIuranWarga)}</b><br>Keamanan ${rupiah(danaKeamananIuran)} + Sampah ${rupiah(danaSampahIuran)} + Kas RT ${rupiah(alokasiKasRTIuran)}.</div>
-      <p class="muted" style="font-size:11px;margin-bottom:0">Perhitungan berdasarkan 107 warga. Transaksi lama tidak dihapus dan tidak ditambahkan ulang.</p>`;
+        <div><small>Total Pemasukan</small><div style="font-weight:900;color:#166534">${rupiah(masuk)}</div></div>
+        <div><small>Total Pengeluaran</small><div style="font-weight:800">${rupiah(keluar)}</div></div>
+      </div>`;
     const loanBoxReset = document.getElementById("cashLoanSummary");
     if (loanBoxReset) loanBoxReset.innerHTML = "<p class='muted' style='font-size:12px'>Perhitungan pinjaman dikosongkan.</p>";
     renderCashMonthly();
@@ -5569,18 +5534,7 @@ async function kasWarga(){
       <div style="background:linear-gradient(135deg,#123b2a 0%,#176b45 100%);color:#fff;padding:20px 18px;border-radius:18px;margin-top:10px;box-shadow:0 8px 22px rgba(20,83,45,.16);overflow:hidden">
         <div style="font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;opacity:.92">🏘️ Saldo Kas RT 004</div>
         <div id="kasSaldoBesar" style="font-size:clamp(29px,7vw,40px);font-weight:900;letter-spacing:-.04em;margin:9px 0;line-height:1.15;overflow-wrap:anywhere">Memuat...</div>
-        <div style="font-size:11px;line-height:1.5;opacity:.9">Dana khusus kategori Kas RT · Tidak termasuk dana keamanan dan sampah</div>
-      </div>
-
-      <div id="kasSaldoKategoriKecil" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:9px">
-        <div style="padding:10px;background:#effaf3;border:1px solid #c8ead3;border-radius:11px;min-width:0">
-          <div style="font-size:11px;font-weight:700;color:#166534">🛡️ Dana Keamanan</div>
-          <div id="kasSaldoKeamanan" style="font-size:clamp(14px,3.6vw,18px);font-weight:850;color:#166534;margin-top:5px;overflow-wrap:anywhere">Memuat...</div>
-        </div>
-        <div style="padding:10px;background:#fff7ed;border:1px solid #fed7aa;border-radius:11px;min-width:0">
-          <div style="font-size:11px;font-weight:700;color:#9a3412">🗑️ Dana Sampah</div>
-          <div id="kasSaldoSampah" style="font-size:clamp(14px,3.6vw,18px);font-weight:850;color:#9a3412;margin-top:5px;overflow-wrap:anywhere">Memuat...</div>
-        </div>
+        <div style="font-size:11px;line-height:1.5;opacity:.9">Seluruh pemasukan iuran digabung menjadi satu saldo. Pengeluaran tetap tercatat menurut keperluannya.</div>
       </div>
     </div>
 
@@ -5650,32 +5604,33 @@ async function kasWarga(){
       else kategori[kat].masuk += jumlah;
     });
 
-    const saldoKasRT = (kategori["Kas RT"]?.masuk || 0) - (kategori["Kas RT"]?.keluar || 0);
-    const saldoKeamanan = (kategori["Keamanan"]?.masuk || 0) - (kategori["Keamanan"]?.keluar || 0);
-    const saldoSampah = (kategori["Sampah"]?.masuk || 0) - (kategori["Sampah"]?.keluar || 0);
+    const saldoKasRT = ["Kas RT","Keamanan","Sampah"].reduce((total,nama) =>
+      total + (kategori[nama]?.masuk || 0) - (kategori[nama]?.keluar || 0), 0);
 
     document.getElementById("kasSaldoBesar").textContent = rupiah(saldoKasRT);
-    document.getElementById("kasSaldoKeamanan").textContent = rupiah(saldoKeamanan);
-    document.getElementById("kasSaldoSampah").textContent = rupiah(saldoSampah);
 
     document.getElementById("kasRingkasan").innerHTML = `
       <div class="row" style="padding:8px 0;font-size:13px"><b>💵 Total Pemasukan</b><span style="color:#16834a;font-weight:700">${rupiah(masuk)}</span></div>
       <div class="row" style="padding:8px 0;font-size:13px"><b>💸 Total Pengeluaran</b><span style="color:#c62828;font-weight:700">${rupiah(keluar)}</span></div>
       <div style="background:#f1f5f9;border:1px solid #cbd5e1;color:#475569;padding:10px 12px;border-radius:10px;margin-top:8px;font-size:11px;line-height:1.5">
-        Total pemasukan dan pengeluaran mencakup beberapa jenis dana. Saldo Kas RT di atas hanya menghitung kategori Kas RT.
+        Saldo di atas merupakan gabungan seluruh pemasukan iuran warga dikurangi pengeluaran terkait.
       </div>
     `;
 
    
 const kategoriUtama = [
-  {nama:"Keamanan", ikon:"🛡️", warna:"#16834a", latar:"#eaf8ef"},
-  {nama:"Sampah", ikon:"🗑️", warna:"#d97706", latar:"#fff5e6"},
   {nama:"Kas RT", ikon:"🏘️", warna:"#1267c9", latar:"#eaf2ff"}
 ];
 
 document.getElementById("kasKategori").innerHTML =
   kategoriUtama.map(itemKategori=>{
-    const item = kategori[itemKategori.nama] || {masuk:0,keluar:0};
+    const item = itemKategori.nama === "Kas RT"
+      ? ["Kas RT","Keamanan","Sampah"].reduce((acc,nama) => {
+          acc.masuk += kategori[nama]?.masuk || 0;
+          acc.keluar += kategori[nama]?.keluar || 0;
+          return acc;
+        }, {masuk:0,keluar:0})
+      : (kategori[itemKategori.nama] || {masuk:0,keluar:0});
     const saldoKategori = item.masuk - item.keluar;
 
     return `
