@@ -4196,7 +4196,7 @@ function addCash(){
       </select>
 
       <label style="display:block;margin-top:14px">Kategori dana</label>
-      <select id="cashCategory">
+      <select id="cashCategory" onchange="ubahFormCash()">
         <option value="Keamanan">🛡️ Keamanan</option>
         <option value="Sampah">🗑️ Sampah</option>
         <option value="Kas RT">🏘️ Kas RT</option>
@@ -4211,6 +4211,7 @@ function addCash(){
 
       <label style="display:block;margin-top:14px">Keterangan</label>
       <input id="cashDesc" placeholder="Contoh: bayar perbaikan lampu">
+      <div id="cashCategoryHint" class="muted" style="font-size:12px;margin-top:6px"></div>
 
       <label style="display:block;margin-top:14px">Jumlah (Rp)</label>
       <input id="cashAmount" type="number" min="1" step="1" inputmode="numeric" placeholder="Masukkan nominal">
@@ -4240,12 +4241,38 @@ function ubahFormCash(){
   const jenis = document.getElementById("cashType");
   const bungkus = document.getElementById("cashProofWrap");
   const bukti = document.getElementById("cashProof");
+  const kategori = document.getElementById("cashCategory");
+  const keterangan = document.getElementById("cashDesc");
+  const petunjuk = document.getElementById("cashCategoryHint");
 
   if(!jenis || !bungkus || !bukti) return;
 
   const pengeluaran = jenis.value === "keluar";
   bungkus.style.display = pengeluaran ? "block" : "none";
   bukti.required = pengeluaran;
+
+  if (kategori && petunjuk) {
+    const nama = kategori.value;
+    const info = {
+      "Keamanan": pengeluaran
+        ? "Pengeluaran Keamanan akan tercatat pada riwayat kategori Keamanan dan mengurangi saldo kas gabungan. Isi keterangan, misalnya: honor satpam, perlengkapan keamanan, atau perbaikan CCTV."
+        : "Pemasukan kategori Keamanan tetap masuk ke saldo kas gabungan.",
+      "Sampah": pengeluaran
+        ? "Pengeluaran Sampah akan tercatat pada riwayat kategori Sampah dan mengurangi saldo kas gabungan."
+        : "Pemasukan kategori Sampah tetap masuk ke saldo kas gabungan.",
+      "Kas RT": pengeluaran
+        ? "Pengeluaran Kas RT akan tercatat sebagai pengeluaran Kas RT dan mengurangi saldo kas gabungan."
+        : "Pemasukan Kas RT digabung dalam saldo kas RT.",
+    };
+    petunjuk.textContent = info[nama] || (pengeluaran
+      ? "Pengeluaran akan dicatat sesuai kategori yang dipilih dan mengurangi saldo kas gabungan."
+      : "Pemasukan akan dicatat sesuai kategori yang dipilih.");
+    if (keterangan && !keterangan.value.trim()) {
+      if (nama === "Keamanan" && pengeluaran) keterangan.placeholder = "Contoh: honor satpam / perlengkapan keamanan";
+      else if (nama === "Sampah" && pengeluaran) keterangan.placeholder = "Contoh: pembayaran pengangkutan sampah";
+      else keterangan.placeholder = "Contoh: bayar perbaikan lampu";
+    }
+  }
 }
 
 // Perkecil foto bukti (maks. 1600px, JPEG) agar selalu di bawah batas upload server.
