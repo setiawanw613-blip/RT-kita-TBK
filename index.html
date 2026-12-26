@@ -3923,14 +3923,15 @@ function updateCashBalancesBelowTable(){
     const keluar = String(x.type || x.jenis || "").toLowerCase() === "keluar";
     return total + (keluar ? -1 : 1) * (Number(x.amount ?? x.jumlah) || 0);
   },0);
-  const danaKas = saldo(x => getCashCategory(x) === "Kas RT");
+  const danaKas = saldo(x => ["Kas RT","Keamanan","Sampah"].includes(getCashCategory(x)));
   const sisaKSB = saldo(x => getCashCategory(x) === "Dana Lain-lain" && /saldo awal.*ksb lama|stempel rt|konsumsi.*survei|konsumsi.*serah terima/i.test(String(x.description || x.keterangan || "")));
   const sisaProvider = saldo(x => getCashCategory(x) === "Dana Lain-lain" && /myrepublic|kompensasi untuk 7 gang|upah pak sadari/i.test(String(x.description || x.keterangan || "")));
+  const totalKeseluruhan = danaKas + sisaKSB + sisaProvider;
   box.innerHTML = `
-    <div style="font-size:13px;font-weight:900;color:#334155;margin-bottom:8px">📊 TOTAL SALDO DI BAWAH RIWAYAT TRANSAKSI</div>
-    <div style="display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid #e2e8f0"><b style="color:#1d4ed8">Dana Kas Iuran</b><b style="white-space:nowrap;color:#1d4ed8">${rupiah(danaKas)}</b></div>
-    <div style="display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid #e2e8f0"><b style="color:#6d28d9">Sisa KSB Lama</b><b style="white-space:nowrap;color:#6d28d9">${rupiah(sisaKSB)}</b></div>
-    <div style="display:flex;justify-content:space-between;gap:10px;padding:10px 0"><b style="color:#047857">Sisa Provider MyRepublic/WiFi</b><b style="white-space:nowrap;color:#047857">${rupiah(sisaProvider)}</b></div>
+    <div style="font-size:13px;font-weight:900;color:#334155;margin-bottom:8px">📊 KAS RT KESELURUHAN</div>
+    <div style="font-size:12px;color:#64748b;margin-bottom:10px">Gabungan saldo kas iuran + sisa dana provider tiang + sisa dana KSB lama.</div>
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid #e2e8f0"><b style="color:#1d4ed8">KAS RT KESELURUHAN</b><b style="white-space:nowrap;font-size:18px;color:#1d4ed8">${rupiah(totalKeseluruhan)}</b></div>
+    <div style="font-size:12px;color:#64748b;padding-top:8px">Kas iuran: ${rupiah(danaKas)} · Provider tiang: ${rupiah(sisaProvider)} · KSB lama: ${rupiah(sisaKSB)}</div>
   `;
 }
 
