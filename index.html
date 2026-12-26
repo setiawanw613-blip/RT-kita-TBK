@@ -4179,6 +4179,10 @@ async function lihatBuktiCash(id){
 
 
 function exportCash(){
+  if (!["admin", "bendahara", "sekretaris"].includes(String(currentUser?.role || "").toLowerCase())) {
+    alert("Akun Warga tidak memiliki izin untuk mengekspor laporan pemasukan dan pengeluaran Kas RT.");
+    return;
+  }
   const type = document.getElementById("cashTypeFilter")?.value || "";
   const category = document.getElementById("cashCategoryFilter")?.value || "";
   const params = new URLSearchParams();
@@ -5576,30 +5580,6 @@ async function kasWarga(){
     </div>
 
     <div class="card" style="padding:12px;margin-bottom:10px">
-      <h3 style="font-size:15px;margin:0 0 8px">📥 Export Laporan Kas RT</h3>
-      <p class="muted" style="font-size:12px">Unduh salinan laporan untuk dibaca. Export tidak memberi hak untuk mengubah transaksi.</p>
-      <label>Jenis transaksi</label>
-      <select id="cashTypeFilter">
-        <option value="">Semua transaksi</option>
-        <option value="masuk">Pemasukan</option>
-        <option value="keluar">Pengeluaran</option>
-      </select>
-      <label>Kategori</label>
-      <select id="cashCategoryFilter">
-        <option value="">Semua kategori</option>
-        <option value="Iuran Warga">Iuran Warga</option>
-        <option value="Keamanan">Keamanan</option>
-        <option value="Sampah">Sampah</option>
-        <option value="Kas RT">Kas RT</option>
-        <option value="Kegiatan RT">Kegiatan RT</option>
-        <option value="Sarana/Prasarana">Sarana/Prasarana</option>
-        <option value="Pemasukan Lainnya">Pemasukan Lainnya</option>
-        <option value="Pengeluaran">Pengeluaran</option>
-      </select>
-      <button class="btn secondary" style="width:100%;margin-top:10px" onclick="exportCash()">📥 Export Kas RT ke Excel</button>
-    </div>
-
-    <div class="card" style="padding:12px;margin-bottom:10px">
       <h3 style="font-size:15px;margin:0 0 8px">📜 Riwayat Transaksi</h3>
       <div class="muted" style="margin-bottom:12px">Pilih transaksi untuk melihat detailnya.</div>
       <div id="kasRiwayat">Memuat...</div>
@@ -5698,19 +5678,7 @@ document.getElementById("kasKategori").innerHTML =
     `;
   }).join("");
 
-    // Tampilan perhitungan warga dibuat nol; array rows untuk riwayat tetap utuh.
-    const zeroWarga = rupiah(0);
-    document.getElementById("kasSaldoBesar").textContent = zeroWarga;
-    document.getElementById("kasSaldoKeamanan").textContent = zeroWarga;
-    document.getElementById("kasSaldoSampah").textContent = zeroWarga;
-    document.getElementById("kasRingkasan").innerHTML = `
-      <div class="row" style="padding:8px 0;font-size:13px"><b>💵 Total Pemasukan</b><span style="font-weight:700">${zeroWarga}</span></div>
-      <div class="row" style="padding:8px 0;font-size:13px"><b>💸 Total Pengeluaran</b><span style="font-weight:700">${zeroWarga}</span></div>
-      <p class="muted" style="font-size:11px">Perhitungan kas dikosongkan. Riwayat transaksi tetap tersimpan.</p>`;
-    document.getElementById("kasKategori").innerHTML = [
-      {nama:"Keamanan",ikon:"🛡️"},{nama:"Sampah",ikon:"🗑️"},{nama:"Kas RT",ikon:"🏘️"}
-    ].map(item => `<div class="card" style="padding:10px;margin-bottom:8px"><b>${item.ikon} ${item.nama}</b><div style="font-size:12px;margin-top:5px">Masuk ${zeroWarga} · Keluar ${zeroWarga}</div><b>${zeroWarga}</b></div>`).join("");
-
+    // Ringkasan warga menggunakan angka aktual yang sama dengan rekap Kas RT.
     if(!rows.length){
       document.getElementById("kasRiwayat").innerHTML =
         "<p class='muted'>Belum ada transaksi.</p>";
