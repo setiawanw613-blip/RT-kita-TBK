@@ -870,8 +870,9 @@ async function requireCashExportAccess(req, res, next) {
   if (["admin", "bendahara"].includes(session.role)) {
     return requireFinance(req, res, next);
   }
+  // Warga dan Ketua Gang hanya dapat melihat transparansi kas, bukan mengunduh file transaksi.
   if (["warga", "ketua_gang"].includes(session.role)) {
-    return requireWarga(req, res, next);
+    return res.status(403).json({ok:false,message:"Akun Warga tidak diizinkan mengekspor laporan pemasukan dan pengeluaran Kas RT."});
   }
   if (session.role === "sekretaris") {
     return requireSecretary(req, res, next);
