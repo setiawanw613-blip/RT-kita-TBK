@@ -4954,14 +4954,20 @@ async function iuranAdmin(filter = "all"){
       return;
     }
 
-    const data=await api("/api/iuran");
+    const [data, manualData]=await Promise.all([
+      api("/api/iuran"),
+      api("/api/iuran/riwayat-manual")
+    ]);
     const rows=Array.isArray(data)?data:[];
+    const manualRows=Array.isArray(manualData)?manualData:[];
     const filtered=rows.filter(item=>{
       const jalur=item.jalur_pembayaran||"warga_qris";
       if(filter==="ketua_gang")return jalur==="ketua_gang_qris";
       if(filter==="warga")return jalur!=="ketua_gang_qris";
+      if(filter==="manual")return false;
       return true;
     });
+    const filteredManual=manualRows.filter(item=>filter==="all"||filter==="manual");
     let html='<div class="card"><h2>💳 Riwayat Iuran Warga</h2><p class="muted">Ketua RT dan Bendahara dapat memeriksa transaksi QRIS di GoPay Merchant, mencatat penerimaan tunai, serta memverifikasi iuran. Cocokkan nominal dan transaksi masuk terlebih dahulu sebelum menekan tombol verifikasi. Jangan verifikasi hanya berdasarkan tangkapan layar warga.</p><button class="btn" style="width:100%;margin:8px 0" onclick="terimaIuranDoorToDoor()">+ Catat Iuran Door to Door</button>';
     if(["admin","bendahara","sekretaris"].includes(currentUser?.role)){
       html+='<button class="btn secondary" style="width:100%;margin:0 0 10px" onclick="formCatatPenerimaanKetuaGang()">+ Catat Penerimaan atas Nama Ketua Gang</button>';
@@ -4970,13 +4976,23 @@ async function iuranAdmin(filter = "all"){
     if(["admin","bendahara","sekretaris"].includes(currentUser?.role)){
       html+='<button class="btn '+(filter==="ketua_gang_tunai"?"":"secondary")+'" onclick="iuranAdmin(\'ketua_gang_tunai\')">Tunai Ketua Gang</button>';
     }
+    if(["admin","bendahara","sekretaris"].includes(currentUser?.role)){
+      html+='<button class="btn '+(filter==="manual"?"":"secondary")+'" onclick="iuranAdmin(\'manual\')">Pembayaran Manual ('+manualRows.length+')</button>';
+    }
     html+='</div></div>';
-    if(!filtered.length){
+    if(!filtered.length && !filteredManual.length){
       html+='<div class="card"><p>Belum ada riwayat pada kategori ini.</p></div>';
     }else{
       filtered.forEach(item=>{
         const jalur=item.jalur_pembayaran||"warga_qris";
         html+='<div class="card"><b>'+esc(item.nama_warga||("Warga ID: "+(item.warga_id||"-")))+'</b><div>Bulan: '+(item.bulan?esc(new Date(String(item.bulan).slice(0,10)+"T00:00:00").toLocaleDateString("id-ID",{month:"long",year:"numeric"})):"-")+'</div><div>Total: '+rupiah(item.total_amount||0)+'</div><div>Jalur: <b>'+(jalur==="ketua_gang_qris"?"QRIS melalui Ketua Gang":jalur==="tunai_door_to_door"?"Tunai door to door":jalur==="gopay_qris_manual"?"QRIS GoPay Merchant (cek manual)":"Pembayaran langsung oleh warga")+'</b></div>'+((jalur==="ketua_gang_qris"||jalur==="tunai_door_to_door")?'<div>Pengurus penerima/penyetor: <b>'+esc(item.disetorkan_oleh_nama||"-")+'</b></div>':"")+'<div>Status: <span class="badge">'+esc(item.status==="lunas"?"Lunas":item.status==="menunggu_verifikasi"?(String(item.bukti_transfer||"").startsWith("MIDTRANS:")?"Menunggu pembayaran":"Menunggu verifikasi"):item.status||"Belum lunas")+'</span></div>'+(item.midtrans_settlement_at?'<div class="muted">Konfirmasi Midtrans: '+esc(new Date(item.midtrans_settlement_at).toLocaleString("id-ID"))+'</div>':"")+(item.status==="menunggu_verifikasi"&&!String(item.bukti_transfer||"").startsWith("MIDTRANS:")?'<button class="btn" onclick="verifikasiIuran(\''+String(item.id)+'\')">'+(jalur==="gopay_qris_manual"?"✓ Verifikasi setelah cek GoPay Merchant":"Verifikasi pembayaran manual")+'</button>':"")+(item.status==="lunas"?'<button class="btn secondary" style="width:100%;margin-top:8px" onclick="unduhTandaTerimaAdmin('+Number(item.id)+')">↓ Unduh PDF Tanda Terima</button>':"")+'</div>';
+      });
+    }
+    if(filteredManual.length){
+      html+='<div class="card"><h3>🧾 Pembayaran Manual Warga</h3><p class="muted">Catatan pembayaran manual/non-aplikasi yang digabung dalam riwayat iuran.</p></div>';
+      filteredManual.forEach(item=>{
+        const status=item.status==="diterima_manual"?"Lunas — diterima manual":(item.status||"Tercatat");
+        html+='<div class="card"><b>'+esc(item.nama_warga||"Warga")+'</b><div>Gang: '+esc(item.gang||"-")+'</div><div>Blok/alamat: '+esc(item.alamat||"-")+'</div><div>Bulan: '+(item.bulan?esc(new Date(String(item.bulan).slice(0,10)+"T00:00:00").toLocaleDateString("id-ID",{month:"long",year:"numeric"})):"-")+'</div><div>Total: <b>'+rupiah(item.total_amount||0)+'</b></div><div>Metode: '+esc(item.metode_pembayaran||"Manual")+'</div><div>Petugas: '+esc(item.petugas_nama||"-")+'</div><div>Status: <b>'+esc(status)+'</b></div><div class="muted">Tanggal dicatat: '+(item.created_at?esc(new Date(item.created_at).toLocaleString("id-ID",{timeZone:"Asia/Jakarta"})):"-")+'</div></div>';
       });
     }
     layout("Iuran Warga",html);
