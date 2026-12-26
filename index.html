@@ -3546,7 +3546,53 @@ async function salinBuktiQRIS(tombol) {
     alert("Tidak dapat menyalin bukti. Silakan coba melalui browser yang mendukung clipboard.");
   }
 }
+async function cashWarga(){
+  layout("Kas RT",`
+    <div class="card">
+      <h2>💰 Transparansi Kas RT</h2>
+      <p class="muted">Akun Warga hanya dapat melihat saldo dan riwayat transaksi. Pencatatan dan perubahan hanya dapat dilakukan pengurus berwenang.</p>
+      <div id="cashWargaTotal" style="margin:8px 0;padding:10px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px">Memuat ringkasan saldo...</div>
+    </div>
+    <div class="card">
+      <h3>📜 Riwayat Pemasukan & Pengeluaran</h3>
+      <div id="cashWargaList">Memuat riwayat transaksi...</div>
+    </div>
+  `);
+  try{
+    const rows=await api("/api/cash-warga");
+    const data=Array.isArray(rows)?rows:[];
+    const saldo=predicate=>data.filter(predicate).reduce((sum,x)=>{
+      const keluar=String(x.type||"").toLowerCase()==="keluar";
+      return sum+(keluar?-1:1)*(Number(x.amount)||0);
+    },0);
+    const kasIuran=saldo(x=>["Kas RT","Keamanan","Sampah"].includes(String(x.kategori||"")));
+    const sisaKSB=saldo(x=>String(x.kategori||"")==="Dana Lain-lain" && /saldo awal.*ksb lama|stempel rt|konsumsi.*survei|konsumsi.*serah terima/i.test(String(x.description||"")));
+    const sisaProvider=saldo(x=>String(x.kategori||"")==="Dana Lain-lain" && /myrepublic|kompensasi untuk 7 gang|upah pak sadari/i.test(String(x.description||"")));
+    const total=kasIuran+sisaKSB+sisaProvider;
+    const summary=document.getElementById("cashWargaTotal");
+    if(summary) summary.innerHTML=`
+      <div style="font-size:12px;font-weight:800;color:#334155;margin-bottom:4px">📊 KAS RT DESEMBER</div>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid #e2e8f0"><b style="font-size:12px;color:#1d4ed8">Total saldo</b><b style="white-space:nowrap;font-size:16px;color:#1d4ed8">${rupiah(total)}</b></div>
+      <div style="font-size:11px;line-height:1.5;color:#64748b;padding-top:6px">Rincian: Kas iuran ${rupiah(kasIuran)} · Provider tiang ${rupiah(sisaProvider)} · KSB lama ${rupiah(sisaKSB)}.</div>
+      <div style="font-size:10px;color:#64748b;margin-top:6px">Informasi hanya-baca. Warga tidak dapat mengubah transaksi.</div>`;
+    const list=document.getElementById("cashWargaList");
+    if(list) list.innerHTML=data.length?data.map(x=>{
+      const keluar=String(x.type||"").toLowerCase()==="keluar";
+      return `<div style="display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid #e2e8f0">
+        <div style="min-width:0;flex:1"><b style="font-size:13px;color:#334155;overflow-wrap:anywhere">${esc(x.description||"Transaksi kas RT")}</b>
+        <div style="font-size:11px;color:#64748b;margin-top:4px">${esc(x.tanggal||"-")} · ${esc(x.kategori||"Lainnya")} · ${keluar?"Pengeluaran":"Pemasukan"}</div></div>
+        <b style="white-space:nowrap;font-size:13px;color:${keluar?"#dc2626":"#16a34a"}">${keluar?"− ":"+ "}${rupiah(Number(x.amount)||0)}</b>
+      </div>`;
+    }).join(""):"<p class='muted'>Belum ada riwayat transaksi kas.</p>";
+  }catch(e){
+    const box=document.getElementById("cashWargaList");
+    if(box)box.innerHTML=`<div class="error">${esc(e.message||"Riwayat kas belum dapat dimuat.")}</div>`;
+  }
+}
 async function cash(){
+  if(String(currentUser?.role||"").toLowerCase()==="warga"){
+    return cashWarga();
+  }
   layout("Kas RT",`
     <div class="card">
       <h2>💰 Kas RT</h2>
