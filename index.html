@@ -3671,6 +3671,11 @@ async function cash(){
       <h3>📜 Riwayat Transaksi</h3>
       <div id="cashList">Memuat...</div>
     </div>
+    <div class="card">
+      <h3>📋 Rincian Pembayaran Manual</h3>
+      <p class="muted" style="font-size:11px">Daftar pembayaran manual yang sudah diterima. Hanya rincian informasi, tidak menambah pemasukan atau mengubah saldo kas.</p>
+      <div id="cashManualDetail">Memuat rincian manual...</div>
+    </div>
   `);
 
   try{
@@ -3695,6 +3700,8 @@ async function cash(){
       console.error("REKAP PEMBAYARAN KAS PENGURUS:",err);
     }
     const data = await api("/api/cash");
+    const manualRows = await api("/api/kas/riwayat-manual");
+    renderManualCashDetail(manualRows, "cashManualDetail");
 
     window._cashAdminRows =
       Array.isArray(data) ? data : [];
@@ -3878,6 +3885,33 @@ document.getElementById("cashCategorySummary").innerHTML = `
   }
 }
 
+
+function renderManualCashDetail(rows, targetId){
+  const box = document.getElementById(targetId);
+  if (!box) return;
+  const data = Array.isArray(rows) ? rows : [];
+  const total = data.reduce((sum,row)=>sum+(Number(row.total_amount)||0),0);
+  if (!data.length) {
+    box.innerHTML = "<p class='muted'>Belum ada pembayaran manual yang diterima.</p>";
+    return;
+  }
+  box.innerHTML = `
+    <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:10px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;margin-bottom:10px">
+      <div><div style="font-size:11px;color:#64748b">Jumlah pembayaran</div><b>${data.length} catatan</b></div>
+      <div style="text-align:right"><div style="font-size:11px;color:#64748b">Total rincian (bukan saldo baru)</div><b>${rupiah(total)}</b></div>
+    </div>
+    ${data.map((row,index)=>`
+      <div style="padding:10px 2px;border-bottom:1px solid #e2e8f0">
+        <div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start">
+          <b style="font-size:13px">${index+1}. ${esc(row.nama_warga||"-")}</b>
+          <b style="font-size:13px;white-space:nowrap;color:#166534">${rupiah(Number(row.total_amount)||0)}</b>
+        </div>
+        <div style="font-size:11px;color:#64748b;margin-top:4px">${esc(row.gang||"-")} · ${esc(row.alamat||"-")}</div>
+        <div style="font-size:11px;color:#64748b;margin-top:3px">Bulan: ${esc(String(row.bulan||"").slice(0,7))} · Metode: ${String(row.metode_pembayaran||"tunai").toLowerCase()==="qris"?"QRIS":"Tunai"} · <b style="color:#16834a">LUNAS</b></div>
+      </div>
+    `).join("")}
+  `;
+}
 
 function getCashCategory(x){
   const kategori = String(x.kategori || x.category || "").trim();
@@ -5704,6 +5738,11 @@ async function kasWarga(){
       <div class="muted" style="margin-bottom:12px">Pilih transaksi untuk melihat detailnya.</div>
       <div id="kasRiwayat">Memuat...</div>
     </div>
+    <div class="card" style="padding:12px;margin-bottom:10px">
+      <h3 style="font-size:15px;margin:0 0 8px">📋 Rincian Pembayaran Manual</h3>
+      <p class="muted" style="font-size:11px">Daftar pembayaran manual yang sudah diterima. Hanya rincian informasi, tidak menambah pemasukan atau mengubah saldo kas.</p>
+      <div id="kasManualDetail">Memuat rincian manual...</div>
+    </div>
     <div id="kasDetailModal"></div>
   `);
 
@@ -5732,6 +5771,8 @@ async function kasWarga(){
     }
     const data = await api("/api/cash-warga");
     const rows = Array.isArray(data) ? data : [];
+    const manualRows = await api("/api/kas/riwayat-manual");
+    renderManualCashDetail(manualRows, "kasManualDetail");
 
     let masuk = 0;
     let keluar = 0;
