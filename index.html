@@ -3580,7 +3580,7 @@ async function cashWarga(){
         <div style="font-size:14px;font-weight:900;color:#e6f4e9;margin-bottom:10px">RINCIAN SALDO KESELURUHAN</div>
         <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">
           <div style="background:rgba(255,255,255,.13);border:1px solid rgba(255,255,255,.18);padding:10px;border-radius:11px;min-width:0">
-            <div style="font-size:13px;color:#d1e7d7">Kas iuran</div><div style="font-size:18px;font-weight:950;margin-top:6px;overflow-wrap:anywhere">${rupiah(kasIuran)}</div>
+            <div style="font-size:13px;color:#d1e7d7">Kas Iuran · Desember 2026</div><div style="font-size:18px;font-weight:950;margin-top:6px;overflow-wrap:anywhere">${rupiah(kasIuran)}</div>
           </div>
           <div style="background:rgba(255,255,255,.13);border:1px solid rgba(255,255,255,.18);padding:10px;border-radius:11px;min-width:0">
             <div style="font-size:13px;color:#d1e7d7">Provider tiang</div><div style="font-size:18px;font-weight:950;margin-top:6px;overflow-wrap:anywhere">${rupiah(sisaProvider)}</div>
@@ -3997,7 +3997,7 @@ function updateCashBalancesBelowTable(){
     '<div style="height:1px;background:rgba(255,255,255,.25);margin:13px 0 11px"></div>' +
     '<div style="font-size:13px;font-weight:900;color:#e6f4e9;margin-bottom:9px">RINCIAN SALDO KESELURUHAN</div>' +
     '<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">' +
-    '<div style="background:rgba(255,255,255,.13);padding:11px;border-radius:11px;min-width:0"><div style="font-size:12px;color:#d1e7d7">Kas iuran</div><b style="display:block;font-size:17px;margin-top:5px;overflow-wrap:anywhere">' + rupiah(danaKas) + '</b></div>' +
+    '<div style="background:rgba(255,255,255,.13);padding:11px;border-radius:11px;min-width:0"><div style="font-size:12px;color:#d1e7d7">Kas Iuran · Desember 2026</div><b style="display:block;font-size:17px;margin-top:5px;overflow-wrap:anywhere">' + rupiah(danaKas) + '</b></div>' +
     '<div style="background:rgba(255,255,255,.13);padding:11px;border-radius:11px;min-width:0"><div style="font-size:12px;color:#d1e7d7">Provider tiang</div><b style="display:block;font-size:17px;margin-top:5px;overflow-wrap:anywhere">' + rupiah(sisaProvider) + '</b></div>' +
     '<div style="background:rgba(255,255,255,.13);padding:11px;border-radius:11px;min-width:0;grid-column:1/-1"><div style="font-size:12px;color:#d1e7d7">KSB lama</div><b style="display:block;font-size:17px;margin-top:5px;overflow-wrap:anywhere">' + rupiah(sisaKSB) + '</b></div>' +
     '</div></div>';
@@ -5675,7 +5675,7 @@ async function kasWarga(){
       <div class="muted" style="font-size:11px">Taman Bali Kahuripan</div>
       <h2 style="font-size:17px;margin:4px 0">💰 Transparansi Kas RT</h2>
       <div style="margin-top:8px;padding:10px 12px;background:#f8fafc;border:1px solid #dbe4ef;border-radius:10px">
-        <div style="font-size:12px;font-weight:900;color:#334155;margin-bottom:5px">📊 KAS RT DESEMBER</div>
+        <div style="font-size:12px;font-weight:900;color:#334155;margin-bottom:5px">🏘️ KAS RT KESELURUHAN</div>
         <div style="font-size:11px;color:#64748b;margin-bottom:5px">Total saldo seluruh dana</div>
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:4px 0 8px;border-bottom:1px solid #dbe4ef">
           <b style="font-size:12px;color:#1d4ed8">Total saldo</b>
@@ -5762,7 +5762,7 @@ async function kasWarga(){
 
     document.getElementById("kasSaldoBesar").textContent = rupiah(totalKeseluruhan);
     document.getElementById("kasSaldoRincian").innerHTML = [
-      ["Kas iuran", danaKas],
+      ["Kas Iuran · Desember 2026", danaKas],
       ["Provider tiang", sisaProvider],
       ["KSB lama", sisaKSB]
     ].map(([nama,nilai]) => `
@@ -5776,7 +5776,7 @@ async function kasWarga(){
       <div class="row" style="padding:8px 0;font-size:13px"><b>💵 Total Pemasukan</b><span style="color:#16834a;font-weight:700">${rupiah(masuk)}</span></div>
       <div class="row" style="padding:8px 0;font-size:13px"><b>💸 Total Pengeluaran</b><span style="color:#c62828;font-weight:700">${rupiah(keluar)}</span></div>
       <div style="background:#f1f5f9;border:1px solid #cbd5e1;color:#475569;padding:10px 12px;border-radius:10px;margin-top:8px;font-size:11px;line-height:1.5">
-        Total Kas RT Desember merupakan gabungan saldo kas iuran, sisa dana provider tiang, dan sisa dana KSB lama. Rincian tiap sumber dana ditampilkan terpisah di kotak atas.
+        Kas RT Keseluruhan merupakan gabungan saldo Kas Iuran Desember 2026, sisa dana Provider tiang, dan sisa dana KSB lama. Rincian tiap sumber dana ditampilkan terpisah di kotak atas.
       </div>
     `;
 
