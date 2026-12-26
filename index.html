@@ -3806,22 +3806,35 @@ document.getElementById("cashCategorySummary").innerHTML = `
 
     filterCashAdmin();
 
-    // Kosongkan seluruh angka perhitungan tanpa mengubah sumber atau daftar transaksi.
+    // Rekap alokasi iuran 107 warga Desember 2026.
+    // Hanya perhitungan tampilan; bukan transaksi baru. Riwayat lama tetap utuh.
+    const jumlahWargaIuran = 107;
+    const totalIuranWarga = jumlahWargaIuran * 35000;
+    const danaKeamananIuran = jumlahWargaIuran * 15000;
+    const danaSampahIuran = jumlahWargaIuran * 12000;
+    const alokasiKasRTIuran = jumlahWargaIuran * 8000;
     const zero = rupiah(0);
     const cashSummaryBox = document.getElementById("cashSummary");
     if (cashSummaryBox) cashSummaryBox.innerHTML = `
-      <div style="background:#f1f5f9;border:1px solid #cbd5e1;color:#334155;padding:10px;border-radius:10px;margin-bottom:8px;font-size:12px">Perhitungan kas dikosongkan. Riwayat pemasukan dan pengeluaran tetap dipertahankan.</div>
+      <div style="background:#eff6ff;border:1px solid #bfdbfe;color:#1e40af;padding:10px;border-radius:10px;margin-bottom:8px;font-size:12px">Perhitungan iuran 107 warga × Rp35.000. Ini rekap alokasi, bukan transaksi baru. Riwayat pemasukan dan pengeluaran lama tetap dipertahankan.</div>
       <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">
-        <div><small>Total Pemasukan</small><div style="font-weight:800">${zero}</div></div>
+        <div><small>Total Iuran Terhitung</small><div style="font-weight:900;color:#166534">${rupiah(totalIuranWarga)}</div></div>
         <div><small>Total Pengeluaran</small><div style="font-weight:800">${zero}</div></div>
       </div><div style="padding-top:8px">Saldo awal <b>${zero}</b></div>`;
     const categoryBox = document.getElementById("cashCategorySummary");
     if (categoryBox) categoryBox.innerHTML = `
-      <div style="background:#f1f5f9;border:1px solid #cbd5e1;padding:14px;border-radius:12px;margin-bottom:10px"><b>🏘️ Saldo Kas RT 004</b><div style="font-size:26px;font-weight:900;margin-top:6px">${zero}</div></div>
+      <div style="background:linear-gradient(135deg,#123b2a 0%,#176b45 100%);color:#fff;padding:18px;border-radius:15px;margin-bottom:10px">
+        <div style="font-size:12px;font-weight:800">🏘️ Saldo Kas RT 004</div>
+        <div style="font-size:30px;font-weight:900;margin-top:6px">${rupiah(alokasiKasRTIuran)}</div>
+        <div style="font-size:11px;opacity:.9;margin-top:5px">Alokasi Kas RT: 107 × Rp8.000</div>
+      </div>
       <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">
-        <div><b>🛡️ Dana Keamanan</b><div>${zero}</div></div><div><b>🗑️ Dana Sampah</b><div>${zero}</div></div>
-        <div><b>📦 Dana Lain-lain</b><div>${zero}</div></div>
-      </div><p class="muted" style="font-size:11px">Angka perhitungan dikosongkan; transaksi lama tidak dihapus.</p>`;
+        <div style="padding:12px;background:#effaf3;border:1px solid #c8ead3;border-radius:12px"><b>🛡️ Dana Keamanan</b><div style="font-size:18px;font-weight:850;color:#166534;margin-top:5px">${rupiah(danaKeamananIuran)}</div><div style="font-size:10px;color:#47745a">107 × Rp15.000</div></div>
+        <div style="padding:12px;background:#fff7ed;border:1px solid #fed7aa;border-radius:12px"><b>🗑️ Dana Sampah</b><div style="font-size:18px;font-weight:850;color:#9a3412;margin-top:5px">${rupiah(danaSampahIuran)}</div><div style="font-size:10px;color:#9a5b35">107 × Rp12.000</div></div>
+      </div>
+      <div style="margin-top:8px;padding:12px;background:#f5f3ff;border:1px solid #ddd6fe;border-radius:12px"><b>📦 Dana Lain-lain</b><div style="font-size:18px;font-weight:850;color:#5b21b6;margin-top:5px">${zero}</div></div>
+      <div style="margin-top:10px;padding:10px;background:#f8fafc;border-radius:10px;font-size:12px"><b>Total iuran: ${rupiah(totalIuranWarga)}</b><br>Keamanan ${rupiah(danaKeamananIuran)} + Sampah ${rupiah(danaSampahIuran)} + Kas RT ${rupiah(alokasiKasRTIuran)}.</div>
+      <p class="muted" style="font-size:11px;margin-bottom:0">Perhitungan berdasarkan 107 warga. Transaksi lama tidak dihapus dan tidak ditambahkan ulang.</p>`;
     const loanBoxReset = document.getElementById("cashLoanSummary");
     if (loanBoxReset) loanBoxReset.innerHTML = "<p class='muted' style='font-size:12px'>Perhitungan pinjaman dikosongkan.</p>";
     renderCashMonthly();
@@ -3884,21 +3897,25 @@ function renderCashMonthly() {
   const target = document.getElementById("cashMonthlySummary");
   if (!filter || !target) return;
   const bulan = filter.value;
+  const aktif = bulan === "2026-12";
+  const keamanan = aktif ? 107 * 15000 : 0;
+  const sampah = aktif ? 107 * 12000 : 0;
+  const kasRT = aktif ? 107 * 8000 : 0;
+  const total = aktif ? 107 * 35000 : 0;
   target.innerHTML = `
-    <div style="background:#f1f5f9;border:1px solid #cbd5e1;color:#334155;padding:12px;border-radius:12px;margin-top:12px">
-      <div style="font-size:13px;font-weight:700">Ringkasan Arus Dana Bulan Ini</div>
-      <div style="font-size:11px;margin-top:4px">Perhitungan kas dikosongkan. Riwayat transaksi tetap tersimpan dan dapat dilihat di bawah.</div>
+    <div style="background:#eff6ff;border:1px solid #bfdbfe;color:#1e40af;padding:12px;border-radius:12px;margin-top:12px">
+      <div style="font-size:13px;font-weight:700">Rekap Alokasi Iuran Warga</div>
+      <div style="font-size:11px;margin-top:4px">${aktif ? "Desember 2026 · 107 warga × Rp35.000. Perhitungan alokasi, bukan transaksi baru." : "Tidak ada perhitungan iuran yang dimasukkan untuk periode ini."}</div>
     </div>
     <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px">
-      <div style="padding:14px;background:#ecfdf5;border-radius:12px"><div style="font-size:12px;color:#166534">Total Pemasukan</div><b style="color:#166534">${rupiah(0)}</b></div>
+      <div style="padding:14px;background:#ecfdf5;border-radius:12px"><div style="font-size:12px;color:#166534">Total Iuran</div><b style="color:#166534">${rupiah(total)}</b></div>
       <div style="padding:14px;background:#fff1f2;border-radius:12px"><div style="font-size:12px;color:#9f1239">Total Pengeluaran</div><b style="color:#9f1239">${rupiah(0)}</b></div>
     </div>
     <h4 style="margin:16px 0 8px">Rincian Dana</h4>
-    ${["Keamanan","Sampah","Kas RT","Dana Lain-lain"].map(nama => `<div style="display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid #e5e7eb"><span>${esc(nama)}</span><b>${rupiah(0)}</b></div>`).join("")}
-    <div style="font-size:12px;color:#64748b;margin-top:10px">Periode: ${esc(bulan)} · Perhitungan saat ini dikosongkan.</div>
+    ${[["Keamanan",keamanan],["Sampah",sampah],["Kas RT",kasRT],["Dana Lain-lain",0]].map(([nama,nilai]) => `<div style="display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid #e5e7eb"><span>${esc(nama)}</span><b>${rupiah(nilai)}</b></div>`).join("")}
+    <div style="font-size:12px;color:#64748b;margin-top:10px">Periode: ${esc(bulan)} · Riwayat transaksi lama tetap tersimpan.</div>
   `;
 }
-
 function filterCashAdmin(){
   const rows = Array.isArray(window._cashAdminRows)
     ? window._cashAdminRows
