@@ -3607,7 +3607,7 @@ async function cash(){
     <div class="card">
       <h3>📜 Riwayat Transaksi</h3>
       <div id="cashList">Memuat...</div>
-      <div id="cashBalancesBelowTable" style="margin-top:14px;padding:13px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px">Memuat ringkasan saldo...</div>
+      <div id="cashBalancesBelowTable" style="margin-top:8px;padding:8px 10px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px">Memuat ringkasan saldo...</div>
     </div>
   `);
 
@@ -3928,10 +3928,9 @@ function updateCashBalancesBelowTable(){
   const sisaProvider = saldo(x => getCashCategory(x) === "Dana Lain-lain" && /myrepublic|kompensasi untuk 7 gang|upah pak sadari/i.test(String(x.description || x.keterangan || "")));
   const totalKeseluruhan = danaKas + sisaKSB + sisaProvider;
   box.innerHTML = `
-    <div style="font-size:13px;font-weight:900;color:#334155;margin-bottom:8px">📊 KAS RT KESELURUHAN</div>
-    <div style="font-size:12px;color:#64748b;margin-bottom:10px">Gabungan saldo kas iuran + sisa dana provider tiang + sisa dana KSB lama.</div>
-    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid #e2e8f0"><b style="color:#1d4ed8">KAS RT KESELURUHAN</b><b style="white-space:nowrap;font-size:18px;color:#1d4ed8">${rupiah(totalKeseluruhan)}</b></div>
-    <div style="font-size:12px;color:#64748b;padding-top:8px">Kas iuran: ${rupiah(danaKas)} · Provider tiang: ${rupiah(sisaProvider)} · KSB lama: ${rupiah(sisaKSB)}</div>
+    <div style="font-size:12px;font-weight:800;color:#334155;margin-bottom:4px">📊 KAS RT DESEMBER</div>
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid #e2e8f0"><b style="font-size:12px;color:#1d4ed8">Total saldo</b><b style="white-space:nowrap;font-size:16px;color:#1d4ed8">${rupiah(totalKeseluruhan)}</b></div>
+    <div style="font-size:11px;line-height:1.45;color:#64748b;padding-top:5px">Rincian: Kas iuran ${rupiah(danaKas)} · Provider tiang ${rupiah(sisaProvider)} · KSB lama ${rupiah(sisaKSB)}.</div>
   `;
 }
 
