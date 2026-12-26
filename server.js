@@ -4058,6 +4058,7 @@ app.get("/api/cash-warga", requireWarga, async (req, res) => {
         type: row.jenis === "keluar" ? "keluar" : "masuk",
         amount: Number(row.jumlah) || 0,
         description: keteranganKasRapi(row, info),
+        keterangan_asli: row.keterangan || "",
         nama_warga: info?.nama_warga || "",
         periode: info?.periode_label || "",
         total_iuran: Number(info?.total_amount) || 0,
