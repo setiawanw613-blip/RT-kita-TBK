@@ -3804,11 +3804,11 @@ document.getElementById("cashSummary").innerHTML = `
     
 const saldoKasGabungan = (kategoriJumlah["Kas RT"] || 0) + (kategoriJumlah["Keamanan"] || 0) + (kategoriJumlah["Sampah"] || 0);
 document.getElementById("cashCategorySummary").innerHTML = `
-  <div style="background:linear-gradient(135deg,#123b2a 0%,#176b45 100%);color:#fff;padding:20px 18px;border-radius:18px;box-shadow:0 8px 22px rgba(20,83,45,.16);margin-bottom:12px;overflow:hidden">
-    <div style="font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;opacity:.9">🏘️ Saldo Kas RT 004 · Gabungan</div>
-    <div style="font-size:clamp(29px,7vw,40px);line-height:1.15;font-weight:900;letter-spacing:-.04em;margin-top:9px;overflow-wrap:anywhere">${rupiah(saldoKasGabungan)}</div>
-    <div style="font-size:11px;line-height:1.5;opacity:.88;margin-top:9px">Seluruh iuran warga digabung. Pengeluaran dicatat terpisah sesuai keperluan.</div>
-  </div>
+  <div style="background:linear-gradient(135deg,#123b2a 0%,#176b45 100%);color:#fff;padding:11px 13px;border-radius:12px;box-shadow:0 3px 10px rgba(20,83,45,.12);margin-bottom:8px;overflow:hidden">
+    <div style="font-size:11px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;opacity:.92">🏘️ Kas Iuran Warga · Desember 2026</div>
+    <div style="font-size:clamp(23px,5.5vw,29px);line-height:1.12;font-weight:900;letter-spacing:-.03em;margin-top:4px;overflow-wrap:anywhere">${rupiah(saldoKasGabungan)}</div>
+    <div style="font-size:10px;line-height:1.35;opacity:.88;margin-top:4px">Sisa iuran setelah alokasi keamanan dan sampah.</div>
+  </div>`
   <div style="margin-top:8px;padding:12px;background:#eff6ff;border:1px solid #bfdbfe;border-radius:13px;color:#1e3a8a">
     <div style="font-size:12px;font-weight:800;margin-bottom:7px">🧾 Perhitungan Iuran Desember 2026</div>
     <div style="display:flex;justify-content:space-between;gap:8px;font-size:12px"><span>107 warga × Rp35.000</span><b>Rp3.745.000</b></div>
@@ -3846,7 +3846,7 @@ document.getElementById("cashCategorySummary").innerHTML = `
     // Saldo iuran dihitung dari transaksi aktual; seluruh kategori iuran menjadi satu kas gabungan.
     const cashSummaryBox = document.getElementById("cashSummary");
     if (cashSummaryBox) cashSummaryBox.innerHTML = `
-      <div style="background:#eff6ff;border:1px solid #bfdbfe;color:#1e40af;padding:10px;border-radius:10px;margin-bottom:8px;font-size:12px">Pemasukan iuran warga digabung ke Kas RT. Pengeluaran dicatat terpisah sesuai kebutuhan.</div>
+      <div style="background:#eff6ff;border:1px solid #bfdbfe;color:#1e40af;padding:10px;border-radius:10px;margin-bottom:8px;font-size:12px">Rekap iuran warga bulan Desember 2026; saldo ini khusus sisa kas iuran.</div>
       <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">
         <div><small>Total Pemasukan</small><div style="font-weight:900;color:#166534">${rupiah(masuk)}</div></div>
         <div><small>Total Pengeluaran</small><div style="font-weight:800">${rupiah(keluar)}</div></div>
