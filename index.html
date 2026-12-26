@@ -3607,6 +3607,7 @@ async function cash(){
         <option value="Pengeluaran">Pengeluaran</option>
       </select>
 
+      ${["admin", "bendahara", "sekretaris"].includes(String(currentUser?.role || "").toLowerCase()) ? `
       <button
         class="btn secondary"
         style="margin-top:12px"
@@ -3614,6 +3615,7 @@ async function cash(){
       >
         📥 Export Kas RT
       </button>
+      ` : ""}
     </div>
 
     <div class="card">
