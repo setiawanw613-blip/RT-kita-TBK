@@ -3552,6 +3552,7 @@ async function cash(){
       <h2>💰 Kas RT</h2>
       <p class="muted">Kelola dan pantau seluruh transaksi kas RT.</p>
       <div id="cashPaidHouseholds" style="background:#ecfdf5;border:1px solid #bbf7d0;padding:12px;border-radius:12px;margin:12px 0">Memuat rekap warga sudah bayar...</div>
+      <div id="cashBalancesBelowTable" style="margin:8px 0;padding:8px 10px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px">Memuat ringkasan saldo...</div>
 
       <button class="btn" onclick="addCash()">
         + Catat transaksi
@@ -3607,7 +3608,6 @@ async function cash(){
     <div class="card">
       <h3>📜 Riwayat Transaksi</h3>
       <div id="cashList">Memuat...</div>
-      <div id="cashBalancesBelowTable" style="margin-top:8px;padding:8px 10px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px">Memuat ringkasan saldo...</div>
     </div>
   `);
 
@@ -5605,10 +5605,13 @@ async function kasWarga(){
     <div class="card" style="padding:12px;margin-bottom:10px">
       <div class="muted" style="font-size:11px">Taman Bali Kahuripan</div>
       <h2 style="font-size:17px;margin:4px 0">💰 Transparansi Kas RT</h2>
-      <div style="background:linear-gradient(135deg,#123b2a 0%,#176b45 100%);color:#fff;padding:20px 18px;border-radius:18px;margin-top:10px;box-shadow:0 8px 22px rgba(20,83,45,.16);overflow:hidden">
-        <div style="font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;opacity:.92">🏘️ Saldo Kas RT 004</div>
-        <div id="kasSaldoBesar" style="font-size:clamp(29px,7vw,40px);font-weight:900;letter-spacing:-.04em;margin:9px 0;line-height:1.15;overflow-wrap:anywhere">Memuat...</div>
-        <div style="font-size:11px;line-height:1.5;opacity:.9">Seluruh pemasukan iuran digabung menjadi satu saldo. Pengeluaran tetap tercatat menurut keperluannya.</div>
+      <div style="margin-top:8px;padding:8px 10px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px">
+        <div style="font-size:12px;font-weight:800;color:#334155;margin-bottom:4px">📊 KAS RT DESEMBER</div>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid #e2e8f0">
+          <b style="font-size:12px;color:#1d4ed8">Total saldo</b>
+          <b id="kasSaldoBesar" style="white-space:nowrap;font-size:16px;color:#1d4ed8">Memuat...</b>
+        </div>
+        <div id="kasSaldoRincian" style="font-size:11px;line-height:1.45;color:#64748b;padding-top:5px">Memuat rincian saldo...</div>
       </div>
     </div>
 
@@ -5678,16 +5681,26 @@ async function kasWarga(){
       else kategori[kat].masuk += jumlah;
     });
 
-    const saldoKasRT = ["Kas RT","Keamanan","Sampah"].reduce((total,nama) =>
-      total + (kategori[nama]?.masuk || 0) - (kategori[nama]?.keluar || 0), 0);
+    const saldoTransaksi = predicate => rows.filter(predicate).reduce((total,x) => {
+      const keluar = String(x.type || "").toLowerCase() === "keluar";
+      return total + (keluar ? -1 : 1) * (Number(x.amount ?? x.jumlah) || 0);
+    },0);
+    const danaKas = saldoTransaksi(x => ["Kas RT","Keamanan","Sampah"].includes(getCashCategory(x)));
+    const sisaKSB = saldoTransaksi(x => getCashCategory(x) === "Dana Lain-lain" && /saldo awal.*ksb lama|stempel rt|konsumsi.*survei|konsumsi.*serah terima/i.test(String(x.description || "")));
+    const sisaProvider = saldoTransaksi(x => getCashCategory(x) === "Dana Lain-lain" && /myrepublic|kompensasi untuk 7 gang|upah pak sadari/i.test(String(x.description || "")));
+    const totalKeseluruhan = danaKas + sisaKSB + sisaProvider;
 
-    document.getElementById("kasSaldoBesar").textContent = rupiah(saldoKasRT);
+    document.getElementById("kasSaldoBesar").textContent = rupiah(totalKeseluruhan);
+    document.getElementById("kasSaldoRincian").textContent =
+      "Rincian: Kas iuran " + rupiah(danaKas) +
+      " · Provider tiang " + rupiah(sisaProvider) +
+      " · KSB lama " + rupiah(sisaKSB) + ".";
 
     document.getElementById("kasRingkasan").innerHTML = `
       <div class="row" style="padding:8px 0;font-size:13px"><b>💵 Total Pemasukan</b><span style="color:#16834a;font-weight:700">${rupiah(masuk)}</span></div>
       <div class="row" style="padding:8px 0;font-size:13px"><b>💸 Total Pengeluaran</b><span style="color:#c62828;font-weight:700">${rupiah(keluar)}</span></div>
       <div style="background:#f1f5f9;border:1px solid #cbd5e1;color:#475569;padding:10px 12px;border-radius:10px;margin-top:8px;font-size:11px;line-height:1.5">
-        Saldo di atas merupakan gabungan seluruh pemasukan iuran warga dikurangi pengeluaran terkait.
+        Kotak KAS RT DESEMBER di atas menggabungkan saldo kas iuran, sisa dana provider tiang, dan sisa dana KSB lama.
       </div>
     `;
 
