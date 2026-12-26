@@ -3990,6 +3990,10 @@ function renderCashAdmin(rows){
     const jenis = String(x.type || "").toLowerCase();
     const keluar = jenis === "keluar";
     const kategori = getCashCategory(x);
+    const keteranganAsli = String(x.description || x.keterangan || "");
+    const kategoriTampilan = /rekap iuran warga desember 2026/i.test(keteranganAsli)
+      ? "Iuran Warga · Pemasukan Rekap Desember 2026"
+      : kategori;
     const tanggal = x.date || x.tanggal || "-";
     const keterangan = x.keterangan_rapi || x.description || x.keterangan || "-";
     const jumlah = Number(x.amount ?? x.jumlah) || 0;
