@@ -3981,19 +3981,26 @@ function updateCashBalancesBelowTable(){
   const box = document.getElementById("cashBalancesBelowTable");
   if(!box) return;
   const rows = Array.isArray(window._cashAdminRows) ? window._cashAdminRows : [];
+  const teksKas = x => [x.description,x.keterangan,x.keterangan_asli].filter(Boolean).join(" ").toLowerCase();
   const saldo = predicate => rows.filter(predicate).reduce((total,x) => {
     const keluar = String(x.type || x.jenis || "").toLowerCase() === "keluar";
     return total + (keluar ? -1 : 1) * (Number(x.amount ?? x.jumlah) || 0);
   },0);
   const danaKas = saldo(x => ["Kas RT","Keamanan","Sampah"].includes(getCashCategory(x)));
-  const sisaKSB = saldo(x => getCashCategory(x) === "Dana Lain-lain" && /saldo awal.*ksb lama|stempel rt|konsumsi.*survei|konsumsi.*serah terima/i.test(String(x.description || x.keterangan || "")));
-  const sisaProvider = saldo(x => getCashCategory(x) === "Dana Lain-lain" && /myrepublic|kompensasi untuk 7 gang|upah pak sadari/i.test(String(x.description || x.keterangan || "")));
-  const totalKeseluruhan = danaKas + sisaKSB + sisaProvider;
-  box.innerHTML = `
-    <div style="font-size:12px;font-weight:800;color:#334155;margin-bottom:4px">📊 KAS RT DESEMBER</div>
-    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid #e2e8f0"><b style="font-size:12px;color:#1d4ed8">Total saldo</b><b style="white-space:nowrap;font-size:16px;color:#1d4ed8">${rupiah(totalKeseluruhan)}</b></div>
-    <div style="font-size:11px;line-height:1.45;color:#64748b;padding-top:5px">Rincian: Kas iuran ${rupiah(danaKas)} · Provider tiang ${rupiah(sisaProvider)} · KSB lama ${rupiah(sisaKSB)}.</div>
-  `;
+  const sisaKSB = saldo(x => /saldo awal.*ksb lama|stempel rt|konsumsi.*survei|konsumsi.*serah terima/i.test(teksKas(x)));
+  const sisaProvider = saldo(x => /myrepublic|kompensasi untuk 7 gang|upah pak sadari/i.test(teksKas(x)));
+  const totalKeseluruhan = danaKas + sisaProvider + sisaKSB;
+  box.innerHTML = '<div style="background:linear-gradient(135deg,#123b2a 0%,#176b45 58%,#1d8060 100%);color:#fff;padding:22px 18px;border-radius:18px;border:2px solid #2b7658;box-shadow:0 9px 22px rgba(18,59,42,.2);overflow:hidden">' +
+    '<div style="font-size:18px;font-weight:950;letter-spacing:.045em;text-transform:uppercase;color:#e6f4e9">🏘️ KAS RT KESELURUHAN</div>' +
+    '<div style="font-size:14px;color:#d1e7d7;margin-top:10px">Total saldo seluruh dana</div>' +
+    '<div style="font-size:clamp(34px,9vw,44px);font-weight:950;line-height:1.12;margin-top:5px;overflow-wrap:anywhere">' + rupiah(totalKeseluruhan) + '</div>' +
+    '<div style="height:1px;background:rgba(255,255,255,.25);margin:13px 0 11px"></div>' +
+    '<div style="font-size:13px;font-weight:900;color:#e6f4e9;margin-bottom:9px">RINCIAN SALDO KESELURUHAN</div>' +
+    '<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">' +
+    '<div style="background:rgba(255,255,255,.13);padding:11px;border-radius:11px;min-width:0"><div style="font-size:12px;color:#d1e7d7">Kas iuran</div><b style="display:block;font-size:17px;margin-top:5px;overflow-wrap:anywhere">' + rupiah(danaKas) + '</b></div>' +
+    '<div style="background:rgba(255,255,255,.13);padding:11px;border-radius:11px;min-width:0"><div style="font-size:12px;color:#d1e7d7">Provider tiang</div><b style="display:block;font-size:17px;margin-top:5px;overflow-wrap:anywhere">' + rupiah(sisaProvider) + '</b></div>' +
+    '<div style="background:rgba(255,255,255,.13);padding:11px;border-radius:11px;min-width:0;grid-column:1/-1"><div style="font-size:12px;color:#d1e7d7">KSB lama</div><b style="display:block;font-size:17px;margin-top:5px;overflow-wrap:anywhere">' + rupiah(sisaKSB) + '</b></div>' +
+    '</div></div>';
 }
 
 function renderCashAdmin(rows){
