@@ -1,4 +1,4 @@
-// RT TBK: v12 - paksa pembaruan form edit data warga agar aplikasi terpasang mengambil halaman terbaru.
+// RT TBK: v13 - perbaiki ringkasan kas keseluruhan RT dan warga agar aplikasi terpasang mengambil halaman terbaru.
 self.addEventListener("install", event => {
   event.waitUntil(self.skipWaiting());
 });
