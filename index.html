@@ -4701,7 +4701,7 @@ function renderAdminLetterEventFields(){
   const box=document.getElementById("adminLetterEventFields");
   const type=document.getElementById("adminLetterType")?.value || "";
   if(!box) return;
-  if(type!=="Surat Pengantar Mengadakan Acara"){
+  if(type!=="Surat Pengantar Mengadakan Acara" && type!=="Surat Keterangan Domisili"){
     box.innerHTML="";
     return;
   }
