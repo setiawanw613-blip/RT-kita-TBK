@@ -12,6 +12,8 @@ const JENIS_SURAT_INFO = {
     info: "Menerangkan bahwa Anda benar bertempat tinggal di wilayah RT 004 / RW 001 Perum. Taman Bali Kahuripan.",
     contoh: "Contoh: Persyaratan pembukaan rekening bank / melamar pekerjaan",
     rincian: [
+      { label: "Alamat sesuai KTP", placeholder: "Masukkan alamat lengkap sesuai KTP", wajib: true, panjang: 300 },
+      { label: "Alamat Domisili Saat Ini", placeholder: "Masukkan alamat lengkap tempat tinggal sekarang", wajib: true, panjang: 300 },
       { label: "Tinggal Sejak", placeholder: "Contoh: tahun 2018", wajib: false }
     ]
   },
@@ -106,7 +108,7 @@ function renderLetterFields(){
   purpose.placeholder = cfg.contoh;
   extra.innerHTML = cfg.rincian.map(r => `
     <label>${esc(r.label)}${r.wajib ? "" : " <span class='muted' style='font-weight:400'>(opsional)</span>"}</label>
-    <input id="${idRincianSurat(r.label)}" maxlength="120"
+    <input id="${idRincianSurat(r.label)}" maxlength="${r.panjang || 120}"
       placeholder="${esc(r.placeholder)}">
   `).join("");
 }
