@@ -4390,6 +4390,8 @@ const LABEL_RINCIAN_SURAT = [
   "Alamat Usaha",
   "Usaha Sejak",
   "Tinggal Sejak",
+  "Alamat sesuai KTP",
+  "Alamat Domisili Saat Ini",
   "Penghasilan per Bulan",
   "Jumlah Tanggungan",
   "Nama Acara",
@@ -4692,7 +4694,12 @@ function tulisKontenSurat(doc, { id, letter, warga }, skala = 1) {
     ["Pekerjaan", clean(warga.pekerjaan) || "-"],
     ["Kewarganegaraan", "Indonesia"],
     ...(P.tambahIdentitas || []),
-    ["Alamat", alamat || "-", false, 240]
+    ...(jenis === "domisili"
+      ? [
+          ["Alamat sesuai KTP", rincian["Alamat sesuai KTP"] || "-", false, 240],
+          ["Alamat domisili saat ini", rincian["Alamat Domisili Saat Ini"] || "-", false, 240]
+        ]
+      : [["Alamat", alamat || "-", false, 240]])
   ]);
   jarak(8);
 
